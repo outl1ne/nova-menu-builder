@@ -23,7 +23,7 @@
     </ModalHeader>
 
     <div class="o1-pt-2 o1-pb-6">
-      <form @submit.prevent="$emit(update ? 'updateItem' : 'confirmItemCreate')" autocomplete="off">
+      <form @submit.prevent="storeWithData(update ? 'updateItem' : 'confirmItemCreate')" autocomplete="off">
         <DefaultField
           :errors="wrappedErrors"
           :fullWidthContent="true"
@@ -390,300 +390,117 @@ export default {
 </script>
 
 <style lang="scss">
-$white: #fff;
-$slate50: #f8fafc;
-$slate100: #f1f5f9;
-$slate200: #e2e8f0;
-$slate300: #cbd5e1;
-$slate400: #94a3b8;
-$slate500: #64748b;
-$slate600: #475569;
-$slate700: #334155;
-$slate800: #1e293b;
-$slate900: #0f172a;
-
-$red400: #f87171;
-$red500: #ef4444;
-
-.add-new-menu-item-modal {
-  .menu-item-component {
-    div.py-6.px-8 {
-      &:nth-child(1) {
-        padding: 1rem 2rem 1rem 0;
-      }
-
-      &:nth-child(2) {
-        padding: 1rem 0 1rem 0;
-        width: 80%;
-      }
-    }
-  }
-}
-
-/* Multiselect styles */
+/* Makes vue-multiselect look like Nova's .form-input.form-control-bordered */
 .o1-menu-builder-multiselect-wrapper {
   .multiselect {
     min-height: 36px;
-    border: none;
-    border-radius: 0;
-    background: none;
-  }
-
-  .multiselect__tags {
-    --tw-border-opacity: 1;
-    border-width: 1px;
-
-    border-color: $slate300;
-    background-color: $white;
-    color: $slate600;
-
-    padding: 6px 56px 0 6px;
-    min-height: 36px;
-
-    border-radius: 4px;
-    overflow: hidden;
-
-    .dark & {
-      border-color: $slate700;
-      background-color: $slate900;
-      color: $slate400;
-    }
-  }
-
-  .multiselect__input {
-    border: none;
-    border-color: rgba(var(--colors-gray-100), var(--tw-border-opacity));
-    background-color: $white;
-    color: rgba(var(--colors-gray-400));
-
-    font-size: 14px;
-    line-height: 14px;
-
-    padding-left: 8px;
-
-    .dark & {
-      background-color: $slate900;
-      color: $slate400;
-    }
-  }
-
-  .multiselect__tag {
-    background-color: rgba(var(--colors-primary-500));
-    color: $white;
-    font-weight: 600;
-
-    padding: 4px 24px 4px 8px;
-    margin: 1px 8px 1px 0;
-
-    .multiselect__tag-icon {
-      &::after {
-        color: $white;
-      }
-
-      &:hover {
-        background: rgba(var(--colors-primary-500));
-
-        &::after {
-          color: $red500;
-        }
-      }
-    }
-  }
-
-  .multiselect > .multiselect__clear {
-    &::before,
-    &::after {
-      width: 2px;
-      background: rgba(var(--colors-gray-400));
-    }
-
-    &:hover {
-      &::before,
-      &::after {
-        background: rgba(var(--colors-red-400));
-      }
-    }
-  }
-
-  .multiselect__single {
-    background-color: $white;
-    color: $slate600;
-
-    font-size: 14px;
-    line-height: 18px;
-    font-weight: 700;
-    min-height: 18px;
-
-    padding-top: 2px;
-    padding-left: 8px;
-
-    color: $slate600;
+    color: rgba(var(--colors-gray-600));
 
     .dark & {
       color: rgba(var(--colors-gray-400));
-      background-color: $slate900;
     }
   }
 
-  .multiselect__spinner {
-    background-color: $white;
-    color: $slate600;
+  .multiselect__tags {
+    min-height: 36px;
+    padding: 8px 40px 8px 12px;
+    border: none;
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: 0 0 0 1px rgba(var(--colors-gray-950), 0.1), 0 1px 3px 0 rgba(0, 0, 0, 0.1),
+      0 1px 2px -1px rgba(0, 0, 0, 0.1);
 
     .dark & {
-      background-color: $slate900;
-      color: $slate400;
-    }
-
-    &:before,
-    &:after {
-      border-color: rgba(var(--colors-primary-500)) transparent transparent;
+      background-color: rgba(var(--colors-gray-900));
+      box-shadow: 0 0 0 1px rgba(var(--colors-gray-100), 0.1), 0 1px 3px 0 rgba(0, 0, 0, 0.1),
+        0 1px 2px -1px rgba(0, 0, 0, 0.1);
     }
   }
 
-  .multiselect__content-wrapper {
-    border-color: $slate300;
-    transition: none;
-
-    .multiselect__content {
-      overflow: hidden;
-      width: 100%;
-    }
-
-    .dark & {
-      border-color: $slate700;
-      background-color: $slate900;
-    }
-
-    li > span.multiselect__option {
-      background-color: #fff;
-      color: $slate400;
-
-      min-height: 32px;
-      font-size: 14px;
-      line-height: 14px;
-
-      .dark & {
-        background-color: $slate900;
-      }
-    }
-
-    .multiselect__element {
-      background-color: $white;
-      color: $slate600;
-
-      .dark & {
-        background-color: $slate900;
-        color: $slate400;
-      }
-
-      .multiselect__option {
-        color: $slate600;
-
-        padding: 8px 12px;
-        min-height: 32px;
-        font-size: 14px;
-        line-height: 14px;
-
-        .dark & {
-          color: $slate400;
-        }
-
-        &.multiselect__option--selected {
-          color: rgba(var(--colors-primary-500));
-          background-color: $white;
-
-          .dark & {
-            background-color: $slate900;
-          }
-        }
-
-        &.multiselect__option--highlight {
-          background-color: rgba(var(--colors-primary-500));
-          color: $white;
-
-          &::after {
-            background-color: rgba(var(--colors-primary-500));
-            font-weight: 600;
-          }
-
-          &.multiselect__option--selected {
-            background-color: $red400;
-
-            .dark & {
-              background-color: $red400;
-            }
-          }
-        }
-      }
-    }
+  .multiselect--active .multiselect__tags,
+  .dark & .multiselect--active .multiselect__tags {
+    box-shadow: 0 0 0 2px rgba(var(--colors-primary-500));
   }
 
-  .reorder__tag {
-    background-color: rgba(var(--colors-primary-500));
-    border-radius: 5px;
-    white-space: nowrap;
+  .multiselect__single,
+  .multiselect__input,
+  .multiselect__placeholder {
+    min-height: 20px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .multiselect__single {
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-bottom: 5px;
-    font-weight: 600;
-    transition: all 0.2s ease-in-out;
+    white-space: nowrap;
+  }
 
-    &:hover {
-      cursor: pointer;
-      opacity: 0.8;
+  .multiselect__placeholder,
+  .multiselect__input::placeholder {
+    color: rgba(var(--colors-gray-400));
+
+    .dark & {
+      color: rgba(var(--colors-gray-600));
     }
   }
 
   .multiselect__select {
     height: 36px;
-  }
-
-  .multiselect__placeholder {
-    margin-bottom: 8px;
-    padding-top: 0px;
-    padding-left: 8px;
-    min-height: 16px;
-    line-height: 16px;
-    cursor: default;
-
-    color: #475569;
-
-    .dark & {
-      color: #64748b;
-    }
-  }
-
-  .multiselect__clear {
-    position: absolute;
-    right: 36px;
-    top: 8px;
-    height: 20px;
-    width: 20px;
-    display: block;
-    cursor: pointer;
-    z-index: 2;
-
-    &::before,
-    &::after {
-      content: '';
-      display: block;
-      position: absolute;
-      width: 3px;
-      height: 16px;
-      background: #aaa;
-      top: 0;
-      right: 0;
-      left: 0;
-      bottom: 0;
-      margin: auto;
-    }
 
     &::before {
-      transform: rotate(45deg);
+      border-color: rgba(var(--colors-gray-400)) transparent transparent;
     }
+  }
+
+  .multiselect__content-wrapper {
+    border-color: rgba(var(--colors-gray-200));
+    background-color: #fff;
+    transition: none;
+
+    .dark & {
+      border-color: rgba(var(--colors-gray-700));
+      background-color: rgba(var(--colors-gray-900));
+    }
+  }
+
+  .multiselect__content {
+    overflow: hidden;
+    width: 100%;
+  }
+
+  .multiselect__option {
+    min-height: 32px;
+    padding: 8px 12px;
+    font-size: 14px;
 
     &::after {
-      transform: rotate(-45deg);
+      display: none;
+    }
+  }
+
+  .multiselect__option--selected {
+    background-color: transparent;
+    color: rgba(var(--colors-primary-500));
+  }
+
+  .multiselect__option--highlight {
+    background-color: rgba(var(--colors-primary-500));
+    color: #fff;
+
+    .dark & {
+      color: rgba(var(--colors-gray-900));
+    }
+
+    /* Choosing the selected option again clears it */
+    &.multiselect__option--selected {
+      background-color: rgba(var(--colors-red-400));
     }
   }
 }

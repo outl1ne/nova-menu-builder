@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Menu items can no longer be changed on the Detail view
+- Changes made to menu items on the Update view are now staged and only saved together with the menu
+- Value select and menu item rows now follow Nova's theme colors
+- The Update view now displays the menu's fields and menu items side by side, with the save buttons always visible
+- Locales are now displayed as a button group, which wraps instead of scrolling
+- Menu item rows are more compact and the menu items panel has a max width on the Detail view
+
+### Fixed
+
+- Fixed dark mode styles of menu item rows never applying
+- Fixed custom field values getting lost when submitting the menu item form using the Enter key
+- Fixed server error when creating a menu item without choosing a type
+- Duplicated menu items now keep their `nestable` value
+
 ## [7.1.9] - 31-12-2024
 
 ### Changed

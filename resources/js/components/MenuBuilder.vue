@@ -11,74 +11,63 @@
     classProp="classProp"
   >
     <template v-slot="{ item }">
-      <vue-nestable-handle
-        class="handle dark:o1-bg-gray-800 o1-flex io1-tems-center o1-justify-between o1-border o1-rounded-lg o1-outline-none o1-border-b o1-border-gray-200 dark:o1-border-gray-600"
+      <component
+        :is="readonly ? 'div' : 'vue-nestable-handle'"
+        class="handle o1-flex o1-items-center o1-justify-between o1-border o1-rounded o1-border-gray-200 dark:o1-border-gray-700 hover:o1-bg-gray-50 dark:hover:o1-bg-gray-900"
       >
-        <div class="item-data o1-items-center o1-flex o1-shrink o1-min-w-0" :class="{ 'o1-px-3': !hasChildren(item) }">
+        <div class="item-data o1-flex o1-items-center o1-min-w-0" :class="{ 'o1-pl-2': !hasNesting }">
           <button
             v-if="hasChildren(item)"
+            type="button"
+            class="menu-item-button o1-mr-1.5"
+            :aria-label="item.name"
+            :aria-expanded="isCascadeOpen(item) ? 'true' : 'false'"
             @click.prevent="toggleMenuChildrenCascade(item)"
             @mousedown.stop
-            class="o1-appearance-none o1-cursor-pointer o1-fill-current hover:o1-text-primary o1-flex o1-px-3 o1-items-center focus:o1-outline-none"
           >
-            <Button variant="ghost" state="default" :icon="isCascadeOpen(item) ? 'chevron-down' : 'chevron-up'" />
+            <Icon :name="isCascadeOpen(item) ? 'chevron-down' : 'chevron-right'" type="micro" />
           </button>
 
+          <!-- Keeps the names of items with and without children aligned -->
+          <span v-else-if="hasNesting" class="menu-item-button o1-mr-1.5" />
+
           <div
-            class="o1-text-90 o1-font-bold o1-whitespace-nowrap o1-overflow-hidden o1-text-ellipsis"
-            :class="{ 'opacity-25': !item.enabled }"
+            class="o1-text-sm o1-font-bold o1-text-gray-700 dark:o1-text-gray-200 o1-whitespace-nowrap o1-overflow-hidden o1-text-ellipsis"
+            :class="{ 'o1-opacity-50': !item.enabled }"
           >
             {{ item.name }}
           </div>
 
           <div
-            class="o1-font-lighter o1-text-80 o1-ml-4 o1-text-sm o1-whitespace-nowrap o1-text-ellipsis o1-overflow-hidden"
-            :class="{ 'o1-opacity-25': !item.enabled }"
+            class="o1-ml-2 o1-text-xs o1-text-gray-500 dark:o1-text-gray-400 o1-whitespace-nowrap o1-text-ellipsis o1-overflow-hidden"
+            :class="{ 'o1-opacity-50': !item.enabled }"
           >
             {{ item.displayValue }}
           </div>
         </div>
 
-        <div
-          class="buttons o1-gap-x-2 md:o1-w-1/3 o1-flex o1-justify-end o1-content-center"
-          @mousedown.stop
-          @dragstart.prevent
-        >
-          <Button
-            :title="__('novaMenuBuilder.edit')"
-            @click.prevent="$emit('editMenu', item)"
-            @mousedown.stop
-            variant="ghost"
-            state="default"
-            icon="pencil"
-          />
-
-          <Button
-            :title="__('novaMenuBuilder.duplicate')"
-            @click.prevent="$emit('duplicateMenuItem', item)"
-            @mousedown.stop
-            variant="ghost"
-            state="default"
-            icon="duplicate"
-          />
-
-          <Button
-            :title="__('novaMenuBuilder.delete')"
-            @click.prevent="$emit('removeMenu', item)"
-            @mousedown.stop
-            variant="ghost"
-            state="default"
-            icon="trash"
-          />
+        <div v-if="!readonly" class="buttons o1-flex o1-shrink-0 o1-ml-2" @mousedown.stop @dragstart.prevent>
+          <button
+            v-for="action in actions"
+            :key="action.event"
+            type="button"
+            class="menu-item-button"
+            :class="{ 'is-danger': action.danger }"
+            :title="action.label"
+            :aria-label="action.label"
+            @click.prevent="$emit(action.event, item)"
+          >
+            <Icon :name="action.icon" type="micro" />
+          </button>
         </div>
-      </vue-nestable-handle>
+      </component>
     </template>
   </vue-nestable>
 </template>
 
 <script>
 import { VueNestable, VueNestableHandle } from 'vue3-nestable';
-import { Button } from 'laravel-nova-ui';
+import { Icon } from 'laravel-nova-ui';
 
 export default {
   props: {
@@ -91,17 +80,35 @@ export default {
       required: false,
       default: 10,
     },
+    readonly: {
+      type: Boolean,
+      default: false,
+    },
   },
 
   components: {
     VueNestable,
     VueNestableHandle,
-    Button,
+    Icon,
   },
 
   data: () => ({
     duplicateItem: null,
   }),
+
+  computed: {
+    hasNesting() {
+      return this.value.some(item => this.hasChildren(item));
+    },
+
+    actions() {
+      return [
+        { event: 'editMenu', icon: 'pencil-square', label: this.__('novaMenuBuilder.edit') },
+        { event: 'duplicateMenuItem', icon: 'square-2-stack', label: this.__('novaMenuBuilder.duplicate') },
+        { event: 'removeMenu', icon: 'trash', label: this.__('novaMenuBuilder.delete'), danger: true },
+      ];
+    },
+  },
 
   methods: {
     hasChildren(item) {
@@ -144,7 +151,38 @@ export default {
 .justify-end {
   justify-content: flex-end;
 }
-.opacity-25 {
-  opacity: 0.25;
+
+.menu-item-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  color: rgba(var(--colors-gray-500));
+
+  .dark & {
+    color: rgba(var(--colors-gray-400));
+  }
+}
+
+button.menu-item-button {
+  &:hover,
+  &:focus-visible,
+  .dark &:hover,
+  .dark &:focus-visible {
+    outline: none;
+    background-color: rgba(var(--colors-primary-500), 0.15);
+    color: rgba(var(--colors-primary-500));
+  }
+
+  &.is-danger:hover,
+  &.is-danger:focus-visible,
+  .dark &.is-danger:hover,
+  .dark &.is-danger:focus-visible {
+    background-color: rgba(var(--colors-red-500), 0.15);
+    color: rgba(var(--colors-red-500));
+  }
 }
 </style>

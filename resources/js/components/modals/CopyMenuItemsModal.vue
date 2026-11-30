@@ -60,10 +60,8 @@
           dusk="confirm-action-button"
           state="default"
           variant="solid"
-          :disabled="isCopying"
-          :loading="isCopying"
           :label="__('novaMenuBuilder.copyMenuItemsButtonTitle')"
-          @click.prevent="copyMenuItemsFromMenu"
+          @click.prevent="copyMenuItems"
         />
       </div>
     </ModalFooter>
@@ -77,7 +75,6 @@ import { Button } from 'laravel-nova-ui';
 export default {
   props: ['showModal', 'activeLocale', 'locales', 'resourceName', 'resourceId', 'menuCount'],
   data: () => ({
-    isCopying: false,
     menuOptions: [],
     selectedMenu: void 0,
     selectedLocale: void 0,
@@ -118,17 +115,10 @@ export default {
       this.selectedMenu = menuOptions[0] ? menuOptions[0].id : void 0;
     },
 
-    async copyMenuItemsFromMenu() {
+    copyMenuItems() {
       if (!this.selectedMenu || !this.selectedLocale) return;
-      this.isCopying = true;
-      try {
-        await api.copyItems(this.selectedMenu, this.selectedLocale, this.resourceId, this.activeLocale);
-        this.$emit('refreshItems');
-        this.$emit('closeModal');
-      } catch (e) {
-        console.info(e);
-      }
-      this.isCopying = false;
+      this.$emit('copyItems', { menuId: this.selectedMenu, locale: this.selectedLocale });
+      this.$emit('closeModal');
     },
 
     setLocaleDataBasedOnActiveLocale() {

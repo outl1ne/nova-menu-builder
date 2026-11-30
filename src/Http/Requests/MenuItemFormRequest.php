@@ -2,6 +2,7 @@
 
 namespace Outl1ne\MenuBuilder\Http\Requests;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Outl1ne\MenuBuilder\MenuBuilder;
 use Laravel\Nova\Http\Requests\NovaRequest;
@@ -26,33 +27,57 @@ class MenuItemFormRequest extends FormRequest
      */
     public function rules()
     {
-        if (!$this->has('class')) {
+        $menuItem = MenuBuilder::getMenuItemClass()::find($this->route('menuItem'));
+
+        return static::rulesFor($this->input('class'), $menuItem);
+    }
+
+    public function getValues()
+    {
+        return static::valuesFrom($this->all());
+    }
+
+    /**
+     * Picks the values that may be set on a menu item from user input.
+     */
+    public static function valuesFrom(array $input): array
+    {
+        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value', 'menu_id', 'locale'];
+        foreach ($input as $key => $value) {
+            if (Str::startsWith($key, 'data->')) $keys[] = $key;
+        }
+        return Arr::only($input, $keys);
+    }
+
+    /**
+     * Sets validated values on a menu item, replacing all of its custom data.
+     */
+    public static function fillItem($menuItem, array $values)
+    {
+        $menuItem->data = [];
+        foreach ($values as $key => $value) {
+            $menuItem->{$key} = $value;
+        }
+        return $menuItem;
+    }
+
+    /**
+     * Returns the validation rules for a menu item of the given type.
+     *
+     * @param string|null $menuLinkableClass
+     * @param $menuItem The existing menu item or null if it's being created.
+     */
+    public static function rulesFor(?string $menuLinkableClass, $menuItem = null): array
+    {
+        if (!$menuLinkableClass) {
             return [
                 'name' => 'required',
                 'class' => 'required',
             ];
         }
 
-        $menuItemClass = $this->get('class');
-        $menuItemId = $this->route('menuItem');
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemId);
-
-        return $this->getRulesFromMenuLinkable($menuItemClass, $menuItem);
-    }
-
-    public function getValues()
-    {
-        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value', 'menu_id', 'locale'];
-        foreach ($this->all() as $key => $value) {
-            if (Str::startsWith($key, 'data->')) $keys[] = $key;
-        }
-        return $this->only($keys);
-    }
-
-    private function getRulesFromMenuLinkable(string $menuLinkableClass, $menuItem = null)
-    {
         $menusTableName = MenuBuilder::getMenusTableName();
-        $menuItemRules = $menuLinkableClass ? $menuLinkableClass::getRules() : [];
+        $menuItemRules = $menuLinkableClass::getRules();
 
         $fields = MenuBuilder::getFieldsFromMenuItemTypeClass($menuLinkableClass);
         $novaRequest = app()->make(NovaRequest::class);

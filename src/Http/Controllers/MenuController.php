@@ -179,6 +179,31 @@ class MenuController extends Controller
     }
 
     /**
+     * Validates a new or changed MenuItem and returns what it would look like, without saving it.
+     *
+     * @param Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest $request
+     * @param $menuItemId
+     * @return Illuminate\Http\Response
+     **/
+    public function previewMenuItem(MenuItemFormRequest $request, $menuItemId = null)
+    {
+        $menuItemModel = MenuBuilder::getMenuItemClass();
+
+        $menuItem = $menuItemId === null
+            ? (new $menuItemModel)->forceFill(['enabled' => true, 'nestable' => true]) // Database defaults
+            : $menuItemModel::find($menuItemId);
+
+        if (!isset($menuItem)) return response()->json(['error' => 'menu_item_not_found'], 400);
+
+        $changes = $request->getValues();
+
+        return response()->json([
+            'item' => MenuItemFormRequest::fillItem($menuItem, $changes),
+            'changes' => $changes,
+        ], 200);
+    }
+
+    /**
      * Deletes a MenuItem.
      *
      * @param $menuItem

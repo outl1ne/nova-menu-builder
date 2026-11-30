@@ -31,11 +31,8 @@
   "novaMenuBuilder.menuItemActive": "Actief",
   "novaMenuBuilder.nestableLabel": "Nestbaar",
   "novaMenuBuilder.menuItemDisabled": "Uitgeschakeld",
-  "novaMenuBuilder.toastDeleteSucces": "Menu item verwijderd",
-  "novaMenuBuilder.toastCreateSuccess": "Menu item gemaakt",
-  "novaMenuBuilder.toastUpdateSuccess": "Menu item gewijzigd",
-  "novaMenuBuilder.toastReorderSuccess": "Menu herordend",
-  "novaMenuBuilder.toastDuplicateSuccess": "Menu item gekopieerd",
+  "novaMenuBuilder.unsavedChanges": "Er zijn niet-opgeslagen wijzigingen. Deze worden pas bewaard wanneer u het menu opslaat.",
+  "novaMenuBuilder.menuChanged": "Het menu is ondertussen gewijzigd. Herlaad de pagina en probeer het opnieuw.",
   "novaMenuBuilder.serverError": "Server fout, probeer het opnieuw.",
   "novaMenuBuilder.menuTypeRequired": "Menu type is verplicht."
 }

@@ -31,11 +31,8 @@
     "novaMenuBuilder.menuItemActive": "Kích hoạt",
     "novaMenuBuilder.menuItemDisabled": "Vô hiệu hóa",
     "novaMenuBuilder.nestableLabel": "Có thể lồng vào nhau",
-    "novaMenuBuilder.toastDeleteSucces": "Mục menu đã bị xóa",
-    "novaMenuBuilder.toastCreateSuccess": "Đã tạo mục menu",
-    "novaMenuBuilder.toastUpdateSuccess": "Đã cập nhật mục menu",
-    "novaMenuBuilder.toastReorderSuccess": "Đã sắp xếp lại menu",
-    "novaMenuBuilder.toastDuplicateSuccess": "Đã tạo bản sao menu",
+    "novaMenuBuilder.unsavedChanges": "Có thay đổi chưa được lưu. Chúng sẽ được áp dụng khi bạn lưu menu.",
+    "novaMenuBuilder.menuChanged": "Menu đã được thay đổi. Vui lòng tải lại trang và thử lại.",
     "novaMenuBuilder.serverError": "Lỗi máy chủ, vui lòng thử lại.",
     "novaMenuBuilder.menuTypeRequired": "Bắt buộc nhập loại menu."
 }

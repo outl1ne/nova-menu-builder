@@ -6,67 +6,91 @@
       :activeLocale="selectedLocale"
       :menuCount="field.menuCount"
       :showDuplicate="field.showDuplicate"
+      :readonly="readonly"
       @addMenuItem="openAddModal"
       @changeLocale="setSelectedLocale"
-      @refreshItems="refreshData"
+      @copyItems="copyItems"
     />
+
+    <HelpText class="help-text-error o1-px-3 o1-pb-3" v-if="hasError">{{ firstError }}</HelpText>
+
+    <!-- Displayed next to the save buttons, if they're always visible -->
+    <Teleport :to="footer" :disabled="!footer">
+      <HelpText
+        v-if="hasUnsavedChanges"
+        class="menu-builder-unsaved-changes o1-px-3 o1-pb-3"
+        dusk="menu-builder-unsaved-changes"
+      >
+        {{ __('novaMenuBuilder.unsavedChanges') }}
+      </HelpText>
+    </Teleport>
 
     <div class="py-6" v-if="loadingMenuItems">
       <loader class="text-60" />
     </div>
 
-    <no-menu-items-placeholder @onAddClick="openAddModal" v-if="!loadingMenuItems && !menuItems.length" />
+    <no-menu-items-placeholder
+      :readonly="readonly"
+      @onAddClick="openAddModal"
+      v-if="!loadingMenuItems && !menuItems.length"
+    />
 
     <menu-builder
       v-if="!loadingMenuItems && menuItems.length"
+      :key="selectedLocale"
       @duplicateMenuItem="duplicateMenuItem"
       @editMenu="editMenu"
-      @onMenuChange="updateMenu"
+      @onMenuChange="markAsChanged"
       @removeMenu="removeMenu"
       @saveMenuLocalState="saveMenuLocalState"
       :max-depth="field.maxDepth"
+      :readonly="readonly"
       :value="menuItems"
       @input="menuItems = $event"
     />
 
-    <update-menu-item-modal
-      :max-depth="field.maxDepth"
-      :linkType="linkType"
-      :menuItemTypes="menuItemTypes"
-      :newItem="newItem"
-      :resourceId="resourceId"
-      :resourceName="resourceName"
-      :showModal="showAddModal"
-      :update="update"
-      :errors="errors"
-      :isMenuItemUpdating="isMenuItemUpdating"
-      @closeModal="closeModal"
-      @confirmItemCreate="confirmItemCreate"
-      @onLinkModelUpdate="updateLinkModel"
-      @onLinkTypeUpdate="updateLinkType"
-      @updateItem="updateItem"
-    />
+    <template v-if="!readonly">
+      <update-menu-item-modal
+        :max-depth="field.maxDepth"
+        :linkType="linkType"
+        :menuItemTypes="menuItemTypes"
+        :newItem="newItem"
+        :resourceId="resourceId"
+        :resourceName="resourceName"
+        :showModal="showAddModal"
+        :update="update"
+        :errors="itemErrors"
+        :isMenuItemUpdating="isMenuItemUpdating"
+        @closeModal="closeModal"
+        @confirmItemCreate="confirmItem"
+        @onLinkModelUpdate="updateLinkModel"
+        @onLinkTypeUpdate="updateLinkType"
+        @updateItem="confirmItem"
+      />
 
-    <delete-menu-item-modal
-      :itemToDelete="itemToDelete"
-      :showModal="showDeleteModal"
-      @closeModal="closeModal"
-      @confirmItemDelete="confirmItemDelete"
-    />
+      <delete-menu-item-modal
+        :itemToDelete="itemToDelete"
+        :showModal="showDeleteModal"
+        @closeModal="closeModal"
+        @confirmItemDelete="confirmItemDelete"
+      />
+    </template>
   </div>
 </template>
 
 <script>
 import api from '../api';
-import { FormField } from 'laravel-nova';
+import { FormField, HandlesValidationErrors } from 'laravel-nova';
 import MenuBuilderHeader from './core/MenuBuilderHeader';
 import UpdateMenuItemModal from './modals/UpdateMenuItemModal';
 import DeleteMenuItemModal from './modals/DeleteMenuItemModal';
 import NoMenuItemsPlaceholder from './core/NoMenuItemsPlaceholder';
 import HandlesCollapsibleState from '../mixins/HandlesCollapsibleState';
 
+const clone = value => JSON.parse(JSON.stringify(value));
+
 export default {
-  mixins: [FormField, HandlesCollapsibleState],
+  mixins: [FormField, HandlesValidationErrors, HandlesCollapsibleState],
 
   props: ['resourceName', 'resourceId', 'field'],
 
@@ -78,7 +102,6 @@ export default {
   },
 
   data: () => ({
-    loadingMenuItems: false,
     isMenuItemUpdating: false,
     selectedLocale: void 0,
     showDeleteModal: false,
@@ -86,17 +109,23 @@ export default {
     itemToDelete: null,
     update: false,
     linkType: {},
-    errors: {},
+    itemErrors: {},
     newItem: {
       name: null,
       value: '',
       target: '_self',
       menu_id: null,
       enabled: true,
+      nestable: true,
       classProp: [],
     },
-    menuItems: [],
-    menuItemTypes: void 0,
+
+    // Everything is kept here until the resource itself is saved
+    // { [locale]: { items, types, deleted, changed } }
+    staged: {},
+    newItemCount: 0,
+
+    footer: null,
   }),
 
   beforeMount() {
@@ -108,13 +137,42 @@ export default {
     // Fix classes on Detail view
     this.$parent.$el.classList.remove('py-3', 'px-6');
 
-    this.refreshData();
+    const editor = this.$el.closest('.menu-editor');
+    if (editor) this.footer = editor.closest('form').lastElementChild;
+
+    this.loadLocale(this.selectedLocale);
   },
 
   computed: {
+    // Overridden on Detail view
+    readonly: () => false,
+
+    loadingMenuItems() {
+      return !this.staged[this.selectedLocale];
+    },
+
+    hasUnsavedChanges() {
+      return Object.values(this.staged).some(state => state.changed);
+    },
+
+    menuItems: {
+      get() {
+        return this.loadingMenuItems ? [] : this.staged[this.selectedLocale].items;
+      },
+      set(items) {
+        this.staged[this.selectedLocale].items = items;
+      },
+    },
+
+    menuItemTypes() {
+      return this.loadingMenuItems ? [] : this.staged[this.selectedLocale].types;
+    },
+
     newItemData() {
+      const { children, fields, changes, ...newItem } = this.newItem;
+
       return {
-        ...this.newItem,
+        ...newItem,
         locale: this.selectedLocale,
         class: this.linkType.class || '',
         menu_id: this.resourceId,
@@ -123,9 +181,30 @@ export default {
   },
 
   methods: {
+    fill(formData) {
+      const changed = Object.entries(this.staged).filter(([locale, state]) => state.changed);
+      if (!changed.length) return;
+
+      const payload = changed.map(([locale, { items, deleted }]) => [
+        locale,
+        { items: this.serializeItems(items), deleted },
+      ]);
+
+      formData.append(this.fieldAttribute, JSON.stringify(Object.fromEntries(payload)));
+    },
+
+    serializeItems(items) {
+      return items.map(item => ({
+        id: item.isNew ? null : item.id,
+        source_id: item.source_id,
+        changes: item.changes,
+        children: this.serializeItems(item.children || []),
+      }));
+    },
+
     setSelectedLocale(locale) {
       this.selectedLocale = locale;
-      this.refreshData();
+      this.loadLocale(locale);
     },
 
     openAddModal() {
@@ -139,28 +218,66 @@ export default {
       this.resetNewItem();
     },
 
-    async refreshData() {
-      this.loadingMenuItems = true;
+    async loadLocale(locale) {
+      if (this.staged[locale]) return;
 
-      const menuItems = (await api.getItems(this.resourceId, this.selectedLocale)).data;
-      this.menuItems = this.setMenuItemProperties(
-        Object.values(menuItems),
-        this.getMenuLocalState(),
-        this.field.collapsedAsDefault
-      );
+      try {
+        const [items, types] = await Promise.all([
+          api.getItems(this.resourceId, locale),
+          this.readonly ? { data: [] } : api.getMenuItemTypes(this.resourceId, locale),
+        ]);
 
-      const menuItemTypes = (await api.getMenuItemTypes(this.resourceId, this.selectedLocale)).data;
-      this.menuItemTypes = Object.values(menuItemTypes);
+        // Could've been loaded (and changed) already when the same locale was selected repeatedly
+        if (this.staged[locale]) return;
 
-      this.loadingMenuItems = false;
+        this.staged[locale] = {
+          items: this.setMenuItemProperties(
+            Object.values(items.data),
+            this.getMenuLocalState(),
+            this.field.collapsedAsDefault
+          ),
+          types: Object.values(types.data),
+          deleted: [],
+          changed: false,
+        };
+      } catch (e) {
+        this.handleErrors(e);
+      }
     },
 
-    async editMenu(item) {
+    markAsChanged() {
+      this.staged[this.selectedLocale].changed = true;
+    },
+
+    // Returns the list that the item is in
+    findSiblings(items, id) {
+      if (items.some(item => item.id === id)) return items;
+
+      for (const item of items) {
+        const siblings = this.findSiblings(item.children || [], id);
+        if (siblings) return siblings;
+      }
+    },
+
+    newItemId() {
+      return `new-${++this.newItemCount}`;
+    },
+
+    cloneAsNew(item) {
+      return {
+        ...clone(item),
+        id: this.newItemId(),
+        isNew: true,
+        source_id: item.isNew ? item.source_id : item.id,
+        children: (item.children || []).map(child => this.cloneAsNew(child)),
+      };
+    },
+
+    editMenu(item) {
       this.update = true;
-      const menuItem = (await api.getMenuItem(item.id)).data;
-      this.newItem = menuItem;
+      this.newItem = clone(item);
       this.showAddModal = true;
-      this.linkType = this.menuItemTypes.find(lt => lt.class === this.newItem.class) || {};
+      this.setLinkType(item.class);
     },
 
     removeMenu(item) {
@@ -168,89 +285,104 @@ export default {
       this.showDeleteModal = true;
     },
 
-    async confirmItemDelete() {
-      try {
-        await api.destroy(this.itemToDelete.id);
-        await this.refreshData();
-        Nova.success(this.__('novaMenuBuilder.toastDeleteSucces'));
-        this.itemToDelete = null;
-        this.showDeleteModal = false;
-      } catch (e) {
-        this.handleErrors(e);
-      }
+    confirmItemDelete() {
+      const siblings = this.findSiblings(this.menuItems, this.itemToDelete.id);
+      const [removed] = siblings.splice(
+        siblings.findIndex(item => item.id === this.itemToDelete.id),
+        1
+      );
+
+      const stageDelete = item => {
+        if (!item.isNew) this.staged[this.selectedLocale].deleted.push(item.id);
+        (item.children || []).forEach(stageDelete);
+      };
+      stageDelete(removed);
+
+      this.markAsChanged();
+      this.itemToDelete = null;
+      this.showDeleteModal = false;
     },
 
     resetNewItem() {
-      this.errors = {};
+      this.itemErrors = {};
 
       this.newItem = {
         name: null,
         value: '',
         target: '_self',
         enabled: true,
+        nestable: true,
         menu_id: this.resourceId,
       };
 
       this.linkType = {};
     },
 
-    async confirmItemCreate() {
-      try {
-        this.errors = {};
-        await api.create(this.newItemData);
-        this.refreshData();
-        this.showAddModal = false;
-        this.resetNewItem();
-        Nova.success(this.__('novaMenuBuilder.toastCreateSuccess'));
-      } catch (e) {
-        console.error(e);
-        this.handleErrors(e);
-      }
-    },
+    async confirmItem() {
+      if (this.isMenuItemUpdating) return;
 
-    async updateItem() {
+      const { id, isNew } = this.newItem;
+      const state = this.staged[this.selectedLocale];
+
       try {
         this.isMenuItemUpdating = true;
-        this.errors = {};
-        await api.update(this.newItem.id, this.newItemData);
-        this.isMenuItemUpdating = false;
-        this.showAddModal = false;
-        Nova.success(this.__('novaMenuBuilder.toastUpdateSuccess'));
-        this.resetNewItem();
-        await this.refreshData();
+        this.itemErrors = {};
+
+        const { item, changes } = (await api.preview(isNew ? null : id, this.newItemData)).data;
+
+        if (id) {
+          const existing = this.findSiblings(state.items, id).find(item => item.id === id);
+          Object.assign(existing, item, { id, children: existing.children, changes });
+        } else {
+          state.items.push({ ...item, id: this.newItemId(), isNew: true, children: [], classProp: [], changes });
+        }
+
+        state.changed = true;
+        this.closeModal();
       } catch (e) {
+        this.handleErrors(e);
+      } finally {
         this.isMenuItemUpdating = false;
+      }
+    },
+
+    async copyItems({ menuId, locale }) {
+      const target = this.staged[this.selectedLocale];
+      if (!target) return;
+
+      try {
+        // Prefer the staged items, so that the copy matches what's displayed
+        const isThisMenu = String(menuId) === String(this.resourceId);
+        const items =
+          isThisMenu && this.staged[locale]
+            ? this.staged[locale].items
+            : this.setMenuItemProperties(Object.values((await api.getItems(menuId, locale)).data));
+
+        target.items.push(...items.map(item => this.cloneAsNew(item)));
+        target.changed = true;
+      } catch (e) {
         this.handleErrors(e);
       }
     },
 
-    async updateMenu() {
-      try {
-        await api.saveItems(this.resourceId, this.menuItems);
-        await this.refreshData(); // Reload data from server after saving
-        Nova.success(this.__('novaMenuBuilder.toastReorderSuccess'));
-      } catch (e) {
+    handleErrors(e) {
+      const errors = e.response && e.response.data && e.response.data.errors;
+
+      if (errors) {
+        this.itemErrors = errors;
+        Object.values(errors).map(error => Nova.error(error));
+      } else {
+        console.error(e);
         Nova.error(this.__('novaMenuBuilder.serverError'));
       }
     },
 
-    handleErrors(res) {
-      let errors = res.response && res.response.data && res.response.data.errors;
-      if (errors) {
-        this.errors = errors;
-        Object.values(errors).map(error => Nova.error(error));
-      }
-    },
+    duplicateMenuItem(item) {
+      const siblings = this.findSiblings(this.menuItems, item.id);
+      const index = siblings.findIndex(sibling => sibling.id === item.id);
 
-    async duplicateMenuItem(item) {
-      try {
-        await api.duplicate(item.id);
-        await this.refreshData();
-        this.resetNewItem();
-        Nova.success(this.__('novaMenuBuilder.toastDuplicateSuccess'));
-      } catch (e) {
-        this.handleErrors(e);
-      }
+      siblings.splice(index + 1, 0, this.cloneAsNew(item));
+      this.markAsChanged();
     },
 
     updateLinkModel(modelId) {
@@ -258,19 +390,33 @@ export default {
     },
 
     updateLinkType(linkType) {
-      const foundType = this.menuItemTypes.find(type => type.class === linkType);
-      this.linkType = foundType || {};
+      this.setLinkType(linkType);
       this.newItem.value = '';
       this.newItem.data = {};
+    },
+
+    setLinkType(linkType) {
+      // Cloned, because the modal and its fields modify the field objects
+      this.linkType = clone(this.menuItemTypes.find(type => type.class === linkType) || {});
     },
   },
 };
 </script>
 
 <style lang="scss">
-[dusk='nova-menus-detail-component'] #menu-builder-field {
-  margin: -8px 0;
+// Nova's panel (heading and card) around the field, unless it contains other fields too
+div:not(.menu-editor-box):has(> div > #menu-builder-field:only-child),
+#menu-builder-field {
+  max-width: 768px;
+  margin-left: auto;
+  margin-right: auto;
 }
+
+[dusk='nova-menus-detail-component'] #menu-builder-field {
+  margin-top: -8px;
+  margin-bottom: -8px;
+}
+
 #menu-builder-field {
   .menu-button {
     position: absolute;
@@ -283,7 +429,7 @@ export default {
 
     .nestable-list {
       margin: 0;
-      padding: 0 0 0 40px;
+      padding: 0 0 0 28px;
       list-style-type: none;
     }
 
@@ -293,7 +439,7 @@ export default {
 
     .nestable-item,
     .nestable-item-copy {
-      margin: 10px 0 0;
+      margin: 4px 0 0;
     }
 
     .nestable-item:first-child,
@@ -303,7 +449,7 @@ export default {
 
     .nestable-item .nestable-list,
     .nestable-item-copy .nestable-list {
-      margin-top: 10px;
+      margin-top: 4px;
     }
 
     .nestable-item {
@@ -313,9 +459,8 @@ export default {
 
   .handle {
     width: 100%;
-    padding: 0 10px 0 0;
-    height: 45px;
-    line-height: 45px;
+    padding: 0 6px;
+    height: 34px;
   }
 
   .nestable-item.is-dragging .nestable-list {
