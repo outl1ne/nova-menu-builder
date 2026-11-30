@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_6c0b24f0283f1a::t_d4409aaef9b1fe 25
+  s_6c0b24f0283f1a::t_dc17086be2a5e3 8-10
+  s_6c0b24f0283f1a::t_2fc220f8ca4595 46-92
+README.md
+  s_6c0b24f0283f1a::t_d4409aaef9b1fe 43
+composer.json
+  s_6c0b24f0283f1a::t_d4409aaef9b1fe 35
+src/aliases.php
+  s_6c0b24f0283f1a::t_d4409aaef9b1fe 3,11
+UPGRADING.md
+  s_6c0b24f0283f1a::t_d4409aaef9b1fe 1,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2731236ec6d2f697923426154bf9b7c8eb47e56",
+  "prompts": {},
+  "sessions": {
+    "s_6c0b24f0283f1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "842f4509-d038-48d9-9cd5-56dd08c92801",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
