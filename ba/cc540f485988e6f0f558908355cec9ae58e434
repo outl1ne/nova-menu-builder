@@ -1,0 +1,85 @@
+database/migrations/2026_12_01_000001_rename_namespace_of_menu_item_types.php
+  s_6c0b24f0283f1a::t_b856e3732c0ae3 1-32
+src/Http/Middleware/Authorize.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,5
+src/Models/MenuItem.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,7
+src/Nova/Resources/MenuResource.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,12-13,17
+src/Traits/Menuable.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+src/Commands/CreateMenuItemType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+src/Nova/Fields/MenuBuilderField.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,9-10,14
+tests/SyncMenuItemsTest.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,7,9,12-15
+LICENSE.md
+  s_6c0b24f0283f1a::t_13f485c54c9cea 4
+UPGRADING.md
+  s_6c0b24f0283f1a::t_2a2e098f3b9bdd 3-9
+src/Http/Controllers/MenuController.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,9-11,80
+database/migrations/2019_11_08_000000_create_menus_table.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+database/migrations/2022_04_16_000000_create_nestable_field_to_menus_table.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+database/migrations/2026_12_01_000000_add_locales_to_menu_items_table.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 4
+composer.json
+  s_6c0b24f0283f1a::t_d5467d90e11989 2,10-14,29-30,40-42,50,53-54,59,65
+routes/api.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+README.md
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3-4,39,55,161
+src/MenuBuilder.php
+  s_6c0b24f0283f1a::t_9afbd4937393ae 138-141
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,10,33,100,105,120,125
+stubs/MenuItemSelectType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 5
+src/Http/Requests/MenuItemFormRequest.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,8
+src/MenuItemTypes/MenuItemSelectType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+CHANGELOG.md
+  s_6c0b24f0283f1a::t_21d813826fd3d4 23
+tests/OldNamespaceTest.php
+  s_6c0b24f0283f1a::t_3a574bfd0170cc 23-24
+  s_6c0b24f0283f1a::t_14f9ebd8bb5d48 1-22,25-34
+src/helpers.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+src/MenuItemTypes/BaseMenuItemType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,101
+src/MenuItemTypes/MenuItemStaticURLType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+src/MenuItemTypes/MenuItemTextType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3
+src/Models/Menu.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,6
+config/nova-menu.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 66-67,88,100,112,124
+tests/TestCase.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,7
+src/MenuBuilderServiceProvider.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 3,9-10,73
+stubs/MenuItemCustomType.php
+  s_6c0b24f0283f1a::t_8b0aa0e1bcd79a 5
+src/aliases.php
+  s_6c0b24f0283f1a::t_1c4f3eddb94f8c 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bacc540f485988e6f0f558908355cec9ae58e434",
+  "prompts": {},
+  "sessions": {
+    "s_6c0b24f0283f1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "842f4509-d038-48d9-9cd5-56dd08c92801",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
