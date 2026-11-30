@@ -1,0 +1,14 @@
+resources/js/components/modals/UpdateMenuItemModal.vue
+  h_525cf90f714c49 228,255-266,324-326,367,369,371-372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02aab336973ae3eaa026c5f1eb6b68743cce649e",
+  "prompts": {},
+  "humans": {
+    "h_525cf90f714c49": {
+      "author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
