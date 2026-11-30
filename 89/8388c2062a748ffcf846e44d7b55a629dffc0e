@@ -1,0 +1,14 @@
+resources/js/components/MenuBuilder.vue
+  h_525cf90f714c49 74-125,140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "898388c2062a748ffcf846e44d7b55a629dffc0e",
+  "prompts": {},
+  "humans": {
+    "h_525cf90f714c49": {
+      "author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
