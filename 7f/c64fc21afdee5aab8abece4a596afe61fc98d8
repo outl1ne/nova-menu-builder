@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_377d880a593b44::t_4be30abb958649 33
+src/Traits/Menuable.php
+  s_377d880a593b44::t_4be30abb958649 8
+README.md
+  s_377d880a593b44::t_4be30abb958649 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7fc64fc21afdee5aab8abece4a596afe61fc98d8",
+  "prompts": {},
+  "sessions": {
+    "s_377d880a593b44": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb37b9c8-28f7-4862-b88d-de4ead316475",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
