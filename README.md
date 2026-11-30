@@ -56,7 +56,7 @@ public function tools()
 
         // Optional customization
         ->title('Menus') // Define a new name for sidebar
-        ->icon('adjustments') // Customize menu icon, supports heroicons
+        ->icon('bars-4') // Customize menu icon, supports heroicons
         ->hideMenu(false) // Hide MenuBuilder defined MenuSection.
     ];
 }

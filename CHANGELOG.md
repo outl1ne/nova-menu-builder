@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Update view now displays the menu's fields and menu items side by side, with the save buttons always visible
 - The menu item modal now separates what's shared between locales from what can differ between them
 - Locales are now displayed as a button group, which wraps instead of scrolling
+- The default sidebar icon is now `bars-4` instead of `adjustments`
 - Menu item rows are more compact and the menu items panel has a max width on the Detail view
 
 ### Fixed

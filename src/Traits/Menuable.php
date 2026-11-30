@@ -5,7 +5,7 @@ namespace Outl1ne\MenuBuilder\Traits;
 trait Menuable
 {
     protected string $title = '';
-    protected string $icon = 'adjustments';
+    protected string $icon = 'bars-4';
     protected bool $hideMenu = false;
 
     public function title(string $title): self
