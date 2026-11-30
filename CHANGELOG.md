@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [10.0.0] - 01-12-2026
+
+See [UPGRADING](UPGRADING.md) for the breaking changes.
 
 ### Added
 
@@ -20,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** The package is now `versioon/nova-menu-builder` and its namespace is `Versioon\MenuBuilder`. The old `Outl1ne\MenuBuilder` names are deprecated aliases until 10.0, see [UPGRADING](UPGRADING.md)
+- **Breaking:** The package is now `versioon/nova-menu-builder` and its namespace is `Versioon\MenuBuilder`. The old `Outl1ne\MenuBuilder` names are deprecated aliases until 11.0, see [UPGRADING](UPGRADING.md)
 - **Breaking:** The `locale` column of menu items was replaced with `locales` and `translations`, see [UPGRADING](UPGRADING.md)
 - **Breaking:** Removed the routes that create, update, delete, duplicate, reorder and copy menu items
 - The type (slug) of a menu can no longer be changed after it's created
@@ -40,6 +42,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed custom field values getting lost when submitting the menu item form using the Enter key
 - Fixed server error when creating a menu item without choosing a type
 - Duplicated menu items now keep their `nestable` value
+
+## [8.0.5] - 30-11-2026
+
+### Fixed
+
+- Fixed deprecation of implicitly nullable parameters in `MenuBuilderField`
+- Fixed deprecation of `Request::get()` in symfony/http-foundation 7.4
+
+## [8.0.4] - 19-12-2025
+
+### Fixed
+
+- Fixed the menu item modal's cancel button
+- Fixed the type of a menu item not being changeable
+- Fixed the menu item modal not closing with the Escape key
+
+## [8.0.3] - 12-12-2025
+
+### Fixed
+
+- Fixed the target of a menu item not being changed
+
+## [8.0.2] - 30-09-2025
+
+### Fixed
+
+- Fixed menu items not being created due to a "type required" error
+- Fixed nested menu items not being displayed after refreshing
+- Fixed button styles and icons
+
+## [8.0.1] - 22-09-2025
+
+### Fixed
+
+- Fixed an error when the menu builder field is created
+
+## [8.0.0] - 08-09-2025
+
+### Changed
+
+- **Breaking:** Added Nova 5 support and dropped Nova 4 support
+
+## [7.1.10] - 09-06-2026
+
+### Fixed
+
+- Fixed menu items not being reorderable on the same level
 
 ## [7.1.9] - 31-12-2024
 

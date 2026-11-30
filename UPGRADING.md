@@ -1,9 +1,9 @@
-# Upgrading from Nova Menu Builder 8 to 9
+# Upgrading from Nova Menu Builder 8 to 10
 
 ## The package moved to Versioon
 
 - Replace `outl1ne/nova-menu-builder` with `versioon/nova-menu-builder` in `composer.json`.
-- Replace `Outl1ne\MenuBuilder\` with `Versioon\MenuBuilder\` in your code and the published `config/nova-menu.php`. The old names keep working as aliases, which log a deprecation when used, and will be removed in 10.0.
+- Replace `Outl1ne\MenuBuilder\` with `Versioon\MenuBuilder\` in your code and the published `config/nova-menu.php`. The old names keep working as aliases, which log a deprecation when used, and will be removed in 11.0.
 - Run `php artisan migrate`. It renames the types (`class` column) of existing menu items.
 - **Aliases don't apply where class names are compared as strings.** Models are now instances of the `Versioon` classes, so policies (`Gate::policy()`, `$policies`) registered for the old names, especially the `Menu` model, **no longer apply** until they're updated. The same goes for morph maps, the `$model` of Nova resources, `eloquent.*` event names and comparisons like `$item->class === MenuItemTextType::class`.
 

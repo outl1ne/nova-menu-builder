@@ -40,7 +40,7 @@ Editing a menu item with custom fields, whose content is shared between locales 
 
 ## Upgrading
 
-See [UPGRADING.md](UPGRADING.md). Version 9 moved the package from `outl1ne/nova-menu-builder` to `versioon/nova-menu-builder`.
+See [UPGRADING.md](UPGRADING.md). Version 10 moved the package from `outl1ne/nova-menu-builder` to `versioon/nova-menu-builder`.
 
 ## Installation and Setup
 
@@ -471,7 +471,7 @@ Menus only contain the items that are in the locale, with their values in that l
 ## Credits
 
 - [Tarvo Reinpalu](https://github.com/Tarpsvo)
-- [Outl1ne](https://github.com/outl1ne) (previous maintainer)
+- [Versioon](https://github.com/Versioon)
 - [Eric Lagarda (original nova-menu-builder)](https://github.com/Krato)
 - [Ralph Huwiler (vue-nestable)](https://github.com/rhwilr/vue-nestable)
 

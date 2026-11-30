@@ -32,7 +32,7 @@
     }
   ],
   "require": {
-    "php": ">=8.0",
+    "php": ">=8.1",
     "doctrine/dbal": ">=2.0.0",
     "laravel/nova": "^5.0",
     "outl1ne/nova-translations-loader": "^5.0.0"
