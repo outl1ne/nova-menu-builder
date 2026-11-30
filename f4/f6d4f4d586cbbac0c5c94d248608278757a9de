@@ -1,0 +1,14 @@
+CHANGELOG.md
+  h_525cf90f714c49 8-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4f6d4f4d586cbbac0c5c94d248608278757a9de",
+  "prompts": {},
+  "humans": {
+    "h_525cf90f714c49": {
+      "author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
