@@ -9,8 +9,8 @@ export default {
     },
 
     saveMenuLocalState() {
-      if (!Array.isArray(this.menuItems) || this.menuItems.length === 0) return;
-      const menuItemsState = this.menuItems.map(item => item && this.getCascadeState(item));
+      if (!Array.isArray(this.items) || this.items.length === 0) return;
+      const menuItemsState = this.items.map(item => item && this.getCascadeState(item));
       const data = localStorage.getItem('menuManagerItemsState');
       let menuStorage = (data && JSON.parse(data)) || {};
       menuStorage[`resource-${this.resourceId}`] = menuItemsState;

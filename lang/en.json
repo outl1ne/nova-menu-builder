@@ -35,7 +35,20 @@
   "novaMenuBuilder.menuChanged": "The menu has been changed in the meantime. Please reload the page and try again.",
   "novaMenuBuilder.serverError": "Server error, please try again.",
   "novaMenuBuilder.menuTypeRequired": "Menu type is required.",
-  "novaMenuBuilder.copyMenuItemsFromTitle": "Copy menu items from",
+  "novaMenuBuilder.copyMenuItemsFromTitle": "Copy items from another menu",
   "novaMenuBuilder.copyMenuItemsButtonTitle": "Copy items",
-  "novaMenuBuilder.locale": "Locale"
+  "novaMenuBuilder.locale": "Locale",
+  "novaMenuBuilder.locales": "Locales",
+  "novaMenuBuilder.onlyThisLocale": "Only change :locale",
+  "novaMenuBuilder.onlyThisLocaleHelp": "Otherwise, changes also apply to the other locales, unless they have been customised. Names and states are always kept per locale.",
+  "novaMenuBuilder.subItemsDeleted": "These sub-items are not in any other locale and will be deleted: :items",
+  "novaMenuBuilder.delConfirmModalDescLocales": "The menu item will be deleted from these locales: :locales. To hide it in some of them, edit the item instead.",
+  "novaMenuBuilder.customisedInLocale": "Customised in :locale",
+  "novaMenuBuilder.prefillLocale": "Pre-fill :locale from :from",
+  "novaMenuBuilder.localePrefilled": ":count menu items were added to :locale.",
+  "novaMenuBuilder.parentsAdded": "Also added to the locales of their sub-items: :items",
+  "novaMenuBuilder.restore": "Restore",
+  "novaMenuBuilder.pendingNew": "New, not saved yet",
+  "novaMenuBuilder.pendingEdited": "Changed, not saved yet",
+  "novaMenuBuilder.pendingDeleted": "Will be removed when the menu is saved"
 }

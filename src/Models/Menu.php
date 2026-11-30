@@ -33,10 +33,10 @@ class Menu extends Model
             'slug' => $this->slug,
             'locale' => $locale,
             'menuItems' => $this->rootMenuItems
-                ->where('locale', $locale)
+                ->filter(fn ($menuItem) => $menuItem->isInLocale($locale))
                 ->values()
-                ->map(function ($menuItem) {
-                    return $this->formatMenuItem($menuItem);
+                ->map(function ($menuItem) use ($locale) {
+                    return $this->formatMenuItem($menuItem->forLocale($locale));
                 })
         ];
     }

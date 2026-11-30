@@ -46,6 +46,52 @@
         </DefaultField>
 
         <DefaultField
+          v-if="Object.keys(locales).length > 1"
+          :errors="wrappedErrors"
+          :fullWidthContent="true"
+          :field="{
+            ...defaultFieldProps,
+            validationKey: 'locales',
+            name: __('novaMenuBuilder.locales'),
+          }"
+        >
+          <template #field>
+            <div
+              class="o1-flex o1-flex-wrap o1-gap-x-4 o1-gap-y-2"
+              role="group"
+              :aria-label="__('novaMenuBuilder.locales')"
+            >
+              <CheckboxWithLabel
+                v-for="(name, locale) in locales"
+                :key="locale"
+                :name="`locale-${locale}`"
+                :checked="newItem.locales.includes(locale)"
+                @input="toggleLocale(locale)"
+              >
+                <span class="ml-1">{{ name }}</span>
+              </CheckboxWithLabel>
+            </div>
+
+            <HelpText v-if="deletedSubItems.length" class="help-text-error o1-mt-2">
+              {{ __('novaMenuBuilder.subItemsDeleted', { items: deletedSubItems.join(', ') }) }}
+            </HelpText>
+
+            <div v-if="isShared" class="o1-mt-3">
+              <CheckboxWithLabel
+                name="only-this-locale"
+                :checked="newItem.onlyThisLocale"
+                :disabled="isTypeChanged"
+                @input="newItem.onlyThisLocale = $event.target.checked"
+              >
+                <span class="ml-1">{{ __('novaMenuBuilder.onlyThisLocale', { locale: locales[activeLocale] }) }}</span>
+              </CheckboxWithLabel>
+
+              <HelpText class="help-text o1-mt-1">{{ __('novaMenuBuilder.onlyThisLocaleHelp') }}</HelpText>
+            </div>
+          </template>
+        </DefaultField>
+
+        <DefaultField
           :errors="wrappedErrors"
           :fullWidthContent="true"
           :field="{
@@ -57,6 +103,7 @@
           <template #field>
             <select
               :value="linkType.class"
+              :disabled="newItem.onlyThisLocale"
               @change="e => $emit('onLinkTypeUpdate', e.target.value)"
               class="w-full form-control form-input form-control-bordered"
             >
@@ -191,6 +238,7 @@
 </template>
 
 <script>
+import { getName, walkRemaining } from '../../tree';
 import { HandlesValidationErrors } from 'laravel-nova';
 import { Errors } from 'laravel-nova';
 import { Button } from 'laravel-nova-ui';
@@ -209,6 +257,8 @@ export default {
     'resourceId',
     'isMenuItemUpdating',
     'maxDepth',
+    'locales',
+    'activeLocale',
   ],
 
   data: () => ({
@@ -263,6 +313,27 @@ export default {
   },
 
   computed: {
+    isShared() {
+      return this.update && (this.newItem.originalLocales || []).length > 1;
+    },
+
+    isTypeChanged() {
+      return this.linkType.class !== this.newItem.class;
+    },
+
+    // Sub-items that aren't in any of the remaining locales
+    deletedSubItems() {
+      const isRemoved = locale => !this.newItem.locales.includes(locale);
+      const removed = (this.newItem.originalLocales || []).filter(isRemoved);
+      const names = [];
+
+      walkRemaining(this.newItem.children || [], item => {
+        if (item.locales.every(locale => removed.includes(locale))) names.push(getName(item, this.activeLocale));
+      });
+
+      return names;
+    },
+
     options() {
       const options = [...this.linkType.options];
       options.unshift({ id: '', label: this.__('novaMenuBuilder.chooseOption') });
@@ -308,6 +379,12 @@ export default {
   },
 
   methods: {
+    toggleLocale(locale) {
+      const selected = this.newItem.locales;
+
+      this.newItem.locales = Object.keys(this.locales).filter(key => selected.includes(key) !== (key === locale));
+    },
+
     handleChange(value) {
       this.$emit('onLinkModelUpdate', value ? value.id : void 0);
       this.$nextTick(this.repositionDropdown);

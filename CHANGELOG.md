@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Menu items can be in multiple locales. Values that haven't been customised in a locale are shared between them.
+- Moving a menu item now moves it in all of its locales
+- Menu item rows display the locales that the item is in
+- Menu items that were added, changed or removed are highlighted until the menu is saved, and removed items can be restored
+- A locale can be pre-filled with the menu items of another one
+- Added `localizeItem` to menu item types, which is called when an item is added to a locale
+- Saving is now rejected if the menu has been changed by someone else in the meantime
+
 ### Changed
 
+- **Breaking:** The `locale` column of menu items was replaced with `locales` and `translations`, see [UPGRADING](UPGRADING.md)
+- **Breaking:** Removed the routes that create, update, delete, duplicate, reorder and copy menu items
+- The type (slug) of a menu can no longer be changed after it's created
+- Menu items can only be copied from other menus, use the new locale options within the same menu
 - Menu items can no longer be changed on the Detail view
 - Changes made to menu items on the Update view are now staged and only saved together with the menu
 - Value select and menu item rows now follow Nova's theme colors

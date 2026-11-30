@@ -4,6 +4,7 @@ namespace Outl1ne\MenuBuilder\Http\Requests;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Outl1ne\MenuBuilder\MenuBuilder;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,9 +28,21 @@ class MenuItemFormRequest extends FormRequest
      */
     public function rules()
     {
-        $menuItem = MenuBuilder::getMenuItemClass()::find($this->route('menuItem'));
+        $menu = MenuBuilder::getMenuClass()::find($this->input('menu_id'));
+        $menuItem = MenuBuilder::getMenuItemClass()::without('children')->find($this->input('item.id'));
 
-        return static::rulesFor($this->input('class'), $menuItem);
+        // The type is shared between locales
+        $onlyThisLocale = $this->boolean('only_this_locale') && $this->input('item.class');
+        $classes = $onlyThisLocale ? [$this->input('item.class')] : static::allowedClasses($menu, $menuItem);
+
+        return array_merge(
+            static::rulesFor($this->input('class'), $menuItem, $classes),
+            [
+                'locale' => ['required', Rule::in(static::allowedLocales($menuItem))],
+                'locales' => 'required|array',
+                'locales.*' => [Rule::in(static::allowedLocales($menuItem))],
+            ]
+        );
     }
 
     public function getValues()
@@ -42,7 +55,7 @@ class MenuItemFormRequest extends FormRequest
      */
     public static function valuesFrom(array $input): array
     {
-        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value', 'menu_id', 'locale'];
+        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value'];
         foreach ($input as $key => $value) {
             if (Str::startsWith($key, 'data->')) $keys[] = $key;
         }
@@ -50,15 +63,19 @@ class MenuItemFormRequest extends FormRequest
     }
 
     /**
-     * Sets validated values on a menu item, replacing all of its custom data.
+     * Returns the types that a menu's item can have.
      */
-    public static function fillItem($menuItem, array $values)
+    public static function allowedClasses($menu, $menuItem = null): array
     {
-        $menuItem->data = [];
-        foreach ($values as $key => $value) {
-            $menuItem->{$key} = $value;
-        }
-        return $menuItem;
+        return array_filter([...MenuBuilder::getMenuItemTypesOf($menu), $menuItem?->class]);
+    }
+
+    /**
+     * Returns the locales that an item can be in. Also includes the current ones, as they may have been removed from the config.
+     */
+    public static function allowedLocales($menuItem = null): array
+    {
+        return array_map('strval', [...array_keys(MenuBuilder::getLocales()), ...($menuItem?->locales ?? [])]);
     }
 
     /**
@@ -66,13 +83,14 @@ class MenuItemFormRequest extends FormRequest
      *
      * @param string|null $menuLinkableClass
      * @param $menuItem The existing menu item or null if it's being created.
+     * @param array $allowedClasses
      */
-    public static function rulesFor(?string $menuLinkableClass, $menuItem = null): array
+    public static function rulesFor(?string $menuLinkableClass, $menuItem, array $allowedClasses): array
     {
-        if (!$menuLinkableClass) {
+        if (!in_array($menuLinkableClass, $allowedClasses, true) || !class_exists($menuLinkableClass)) {
             return [
                 'name' => 'required',
-                'class' => 'required',
+                'class' => ['required', Rule::in($allowedClasses)],
             ];
         }
 
@@ -100,7 +118,6 @@ class MenuItemFormRequest extends FormRequest
         return array_merge([
             'menu_id' => "required|exists:$menusTableName,id",
             'name' => 'required|min:1',
-            'locale' => 'required',
             'value' => 'present',
             'class' => 'required',
             'target' => 'required|in:_self,_blank'

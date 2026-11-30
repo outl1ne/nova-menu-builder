@@ -34,5 +34,18 @@
   "novaMenuBuilder.unsavedChanges": "Er zijn niet-opgeslagen wijzigingen. Deze worden pas bewaard wanneer u het menu opslaat.",
   "novaMenuBuilder.menuChanged": "Het menu is ondertussen gewijzigd. Herlaad de pagina en probeer het opnieuw.",
   "novaMenuBuilder.serverError": "Server fout, probeer het opnieuw.",
-  "novaMenuBuilder.menuTypeRequired": "Menu type is verplicht."
+  "novaMenuBuilder.menuTypeRequired": "Menu type is verplicht.",
+  "novaMenuBuilder.locales": "Talen",
+  "novaMenuBuilder.onlyThisLocale": "Alleen :locale wijzigen",
+  "novaMenuBuilder.onlyThisLocaleHelp": "Anders gelden wijzigingen ook voor de andere talen, tenzij deze zijn aangepast. Namen en statussen worden altijd per taal bewaard.",
+  "novaMenuBuilder.subItemsDeleted": "Deze subitems bestaan in geen enkele andere taal en worden verwijderd: :items",
+  "novaMenuBuilder.delConfirmModalDescLocales": "Het menu-item wordt uit deze talen verwijderd: :locales. Bewerk het item om het alleen in sommige talen te verbergen.",
+  "novaMenuBuilder.customisedInLocale": "Aangepast in :locale",
+  "novaMenuBuilder.prefillLocale": ":locale vooraf invullen vanuit :from",
+  "novaMenuBuilder.localePrefilled": ":count menu-items zijn toegevoegd aan :locale.",
+  "novaMenuBuilder.parentsAdded": "Ook toegevoegd aan de talen van hun subitems: :items",
+  "novaMenuBuilder.restore": "Herstellen",
+  "novaMenuBuilder.pendingNew": "Nieuw, nog niet opgeslagen",
+  "novaMenuBuilder.pendingEdited": "Gewijzigd, nog niet opgeslagen",
+  "novaMenuBuilder.pendingDeleted": "Wordt verwijderd wanneer het menu wordt opgeslagen"
 }

@@ -35,7 +35,20 @@
   "novaMenuBuilder.menuChanged": "Menü bu sırada değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "novaMenuBuilder.serverError": "Sunucu hatası, lütfen tekrar deneyin.",
   "novaMenuBuilder.menuTypeRequired": "Menü türü zorunldur.",
-  "novaMenuBuilder.copyMenuItemsFromTitle": "Menü itemini şuradan kopyala",
+  "novaMenuBuilder.copyMenuItemsFromTitle": "Başka bir menüden öğe kopyala",
   "novaMenuBuilder.copyMenuItemsButtonTitle": "Maddeleri kopyala",
-  "novaMenuBuilder.locale": "Dil"
+  "novaMenuBuilder.locale": "Dil",
+  "novaMenuBuilder.locales": "Diller",
+  "novaMenuBuilder.onlyThisLocale": "Yalnızca :locale değiştir",
+  "novaMenuBuilder.onlyThisLocaleHelp": "Aksi takdirde değişiklikler, özelleştirilmemiş diğer dillere de uygulanır. Adlar ve durumlar her zaman dile özeldir.",
+  "novaMenuBuilder.subItemsDeleted": "Bu alt öğeler başka hiçbir dilde yok ve silinecek: :items",
+  "novaMenuBuilder.delConfirmModalDescLocales": "Menü öğesi şu dillerden silinecek: :locales. Yalnızca bazılarında gizlemek için öğeyi düzenleyin.",
+  "novaMenuBuilder.customisedInLocale": ":locale için özelleştirildi",
+  "novaMenuBuilder.prefillLocale": ":locale dilini :from dilinden doldur",
+  "novaMenuBuilder.localePrefilled": ":count menü öğesi :locale diline eklendi.",
+  "novaMenuBuilder.parentsAdded": "Alt öğelerinin dillerine de eklendi: :items",
+  "novaMenuBuilder.restore": "Geri al",
+  "novaMenuBuilder.pendingNew": "Yeni, henüz kaydedilmedi",
+  "novaMenuBuilder.pendingEdited": "Değiştirildi, henüz kaydedilmedi",
+  "novaMenuBuilder.pendingDeleted": "Menü kaydedildiğinde kaldırılacak"
 }

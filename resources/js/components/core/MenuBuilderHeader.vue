@@ -14,13 +14,36 @@
     </div>
 
     <div class="menu-builder-actions" v-if="!readonly">
-      <Button
-        variant="outline"
-        state="default"
-        icon="duplicate"
-        @click.prevent="showCopyModal = true"
-        v-if="showCopyButton && showDuplicate"
-      />
+      <Dropdown v-if="showCopyButton || prefillLocales.length" placement="bottom-end">
+        <Button
+          variant="outline"
+          state="default"
+          icon="ellipsis-horizontal"
+          dusk="menu-builder-actions"
+          :aria-label="__('Actions')"
+          :title="__('Actions')"
+        />
+
+        <template #menu>
+          <DropdownMenu width="auto" class="px-1">
+            <nav class="py-1">
+              <DropdownMenuItem
+                v-for="locale in prefillLocales"
+                :key="locale"
+                as="button"
+                :dusk="`prefill-from-${locale}`"
+                @click.prevent="$emit('prefillLocale', locale)"
+              >
+                {{ __('novaMenuBuilder.prefillLocale', { locale: locales[activeLocale], from: locales[locale] }) }}
+              </DropdownMenuItem>
+
+              <DropdownMenuItem v-if="showCopyButton" as="button" @click.prevent="showCopyModal = true">
+                {{ __('novaMenuBuilder.copyMenuItemsFromTitle') }}
+              </DropdownMenuItem>
+            </nav>
+          </DropdownMenu>
+        </template>
+      </Dropdown>
 
       <Button
         :title="__('novaMenuBuilder.addMenuItem')"
@@ -33,12 +56,9 @@
     </div>
 
     <copy-menu-items-modal
-      v-if="!readonly"
+      v-if="!readonly && showCopyButton"
       :resourceId="resourceId"
-      :activeLocale="activeLocale"
-      :locales="locales"
       :showModal="showCopyModal"
-      :menuCount="menuCount"
       @closeModal="showCopyModal = false"
       @copyItems="$emit('copyItems', $event)"
     />
@@ -52,7 +72,7 @@ import { Button } from 'laravel-nova-ui';
 export default {
   components: { CopyMenuItemsModal, Button },
 
-  props: ['locales', 'activeLocale', 'resourceId', 'menuCount', 'showDuplicate', 'readonly'],
+  props: ['locales', 'activeLocale', 'prefillLocales', 'resourceId', 'menuCount', 'showDuplicate', 'readonly'],
 
   data: () => ({
     showCopyModal: false,
@@ -64,8 +84,7 @@ export default {
     },
 
     showCopyButton() {
-      // If only 1 locale and 1 menu, don't show the button
-      return this.showLocales || this.menuCount > 1;
+      return this.showDuplicate && this.menuCount > 1;
     },
   },
 

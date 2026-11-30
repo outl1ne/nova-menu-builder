@@ -2,8 +2,12 @@
 
 namespace Outl1ne\MenuBuilder\Nova\Fields;
 
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Laravel\Nova\Fields\Field;
+use Illuminate\Validation\Rule;
 use Outl1ne\MenuBuilder\MenuBuilder;
+use Outl1ne\MenuBuilder\Models\MenuItem;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Validation\ValidationException;
@@ -51,7 +55,9 @@ class MenuBuilderField extends Field
         if (blank($value)) return null;
 
         $staged = is_string($value) ? json_decode($value, true) : null;
-        if (!is_array($staged)) $this->failWith(__('novaMenuBuilder.serverError'));
+
+        // Also the case when it's sent by an outdated version of the menu builder
+        if (!is_array($staged['items'] ?? null)) $this->failWith(__('novaMenuBuilder.menuChanged'));
 
         return fn () => $this->syncMenuItems($model, $staged);
     }
@@ -60,7 +66,7 @@ class MenuBuilderField extends Field
      * Saves the changes staged in the menu builder.
      *
      * @param $menu
-     * @param array $staged [locale => ['items' => [[id, source_id, changes, children], ...], 'deleted' => [id, ...]]]
+     * @param array $staged ['items' => [[id, source_id, changes, children], ...], 'deleted' => [id, ...]]
      */
     public function syncMenuItems($menu, array $staged): void
     {
@@ -74,69 +80,103 @@ class MenuBuilderField extends Field
         });
         $sources = $menuItemClass::without('children')->whereIn('id', $sourceIds)->get()->keyBy('id');
 
-        foreach ($staged as $locale => $state) {
-            // Only items of this menu and locale can be changed
-            $existing = $menuItemClass::without('children')
-                ->where('menu_id', $menu->id)
-                ->where('locale', $locale)
-                ->get()
-                ->keyBy('id');
+        // Only items of this menu can be changed
+        $existing = $menuItemClass::without('children')->where('menu_id', $menu->id)->get()->keyBy('id');
 
-            $this->saveTree($state['items'] ?? [], $existing, $sources, ['menu_id' => $menu->id, 'locale' => $locale]);
+        $this->saveTree($staged['items'], $existing, $sources, $menu);
 
-            // Must come after saving the tree, which moves away the children that were dragged out of a deleted item
-            foreach ($state['deleted'] ?? [] as $id) {
-                if ($menuItem = $existing->get($id)) $this->deleteTree($menuItem, $existing);
-            }
+        // Must come after saving the tree, which moves away the children that were dragged out of a deleted item
+        foreach ($staged['deleted'] ?? [] as $id) {
+            if ($menuItem = $existing->pull($id)) $this->deleteTree($menuItem, $existing);
         }
+
+        // Lets Nova detect that the menu has been changed in the meantime
+        $menu->touch();
     }
 
-    protected function saveTree(array $nodes, $existing, $sources, array $scope, $parentId = null): void
+    protected function saveTree(array $nodes, $existing, $sources, $menu, $parent = null): void
     {
         $menuItemClass = MenuBuilder::getMenuItemClass();
 
         foreach (array_values($nodes) as $i => $node) {
             $changes = $node['changes'] ?? null;
+            $isNew = !isset($node['id']);
 
-            if (isset($node['id'])) $menuItem = $existing->get($node['id']);
-            elseif (isset($node['source_id'])) $menuItem = $this->copyItem($sources->get($node['source_id']), $scope);
+            // Pulled, as an item can't be in the tree twice
+            if (!$isNew) $menuItem = $existing->pull($node['id']);
+            elseif (isset($node['source_id'])) $menuItem = $this->copyItem($sources->get($node['source_id']), $menu);
             else $menuItem = $changes ? new $menuItemClass : null;
 
             if (!$menuItem) $this->failWith(__('novaMenuBuilder.menuChanged'));
 
-            if ($changes) {
-                $changes = array_merge($changes, $scope);
-                $rules = MenuItemFormRequest::rulesFor($changes['class'] ?? null, $menuItem->exists ? $menuItem : null);
-                $validator = Validator::make($changes, $rules);
+            if ($changes) $this->fillItem($menuItem, $changes, $menu, $isNew);
 
-                if ($validator->fails()) {
-                    $this->failWith(($changes['name'] ?? '') . ': ' . $validator->errors()->first());
-                }
-
-                MenuItemFormRequest::fillItem($menuItem, MenuItemFormRequest::valuesFrom($changes));
+            // Sub-items would otherwise be in a locale without their parent
+            if ($parent && array_diff($menuItem->locales ?? [], $parent->locales ?? [])) {
+                $this->failWith(__('novaMenuBuilder.menuChanged'));
             }
 
             // Save one by one to trigger observer(s)
-            $menuItem->menu_id = $scope['menu_id'];
-            $menuItem->locale = $scope['locale'];
-            $menuItem->parent_id = $parentId;
+            $menuItem->menu_id = $menu->id;
+            $menuItem->parent_id = $parent?->id;
             $menuItem->order = $i + 1;
             $menuItem->save();
 
-            $this->saveTree($node['children'] ?? [], $existing, $sources, $scope, $menuItem->id);
+            $this->saveTree($node['children'] ?? [], $existing, $sources, $menu, $menuItem);
         }
     }
 
-    protected function copyItem($source, array $scope)
+    /**
+     * Validates the staged attributes in all locales and sets them on the item.
+     */
+    protected function fillItem($menuItem, array $changes, $menu, bool $isNew): void
+    {
+        $original = $isNew ? null : clone $menuItem;
+        $locales = MenuItemFormRequest::allowedLocales($original);
+        $changes = Arr::only($changes, MenuItem::STAGED);
+
+        $validator = Validator::make($changes, [
+            'name' => 'required|string',
+            'data' => 'nullable|array',
+            'locales' => 'required|array',
+            'locales.*' => ['distinct', Rule::in($locales)],
+            'translations' => 'nullable|array',
+            'translations.*' => 'array',
+            'translations.*.data' => 'nullable|array',
+        ]);
+        $this->failIfInvalid($validator, is_string($changes['name'] ?? null) ? $changes['name'] : '');
+
+        $translations = Arr::only($changes['translations'] ?? [], [...$locales, ...array_keys($menuItem->translations ?? [])]);
+        $changes['translations'] = array_map(fn ($own) => Arr::only($own, MenuItem::TRANSLATABLE), $translations);
+
+        $menuItem->forceFill($changes);
+
+        $classes = MenuItemFormRequest::allowedClasses($menu, $original);
+        $rules = MenuItemFormRequest::rulesFor($menuItem->class, $original, $classes);
+
+        foreach ($menuItem->locales as $locale) {
+            $localized = $menuItem->withValuesOf($locale);
+            $values = Arr::only($localized->getAttributes(), ['name', 'class', 'value', 'target']) + ['menu_id' => $menu->id];
+
+            foreach ($rules as $key => $rule) {
+                if (!Str::startsWith($key, 'data->')) continue;
+
+                $path = explode('->', Str::after($key, 'data->'));
+                if (Arr::has($localized->data ?? [], implode('.', $path))) $values[$key] = data_get($localized->data, $path);
+            }
+
+            $this->failIfInvalid(Validator::make($values, $rules), "{$localized->name} ({$locale})");
+        }
+    }
+
+    protected function copyItem($source, $menu)
     {
         if (!$source) return null;
 
-        $isDuplicate = $source->menu_id == $scope['menu_id'] && $source->locale == $scope['locale'];
-
         // Columns that an app has added (ie the ID of a related item) don't necessarily apply to a duplicate
-        return $source->replicate($isDuplicate ? array_filter(
+        return $source->replicate($source->menu_id == $menu->id ? array_filter(
             array_keys($source->getAttributes()),
-            fn ($key) => !$source->isFillable($key) && $key !== 'nestable'
+            fn ($key) => !$source->isFillable($key) && !in_array($key, MenuItem::STAGED)
         ) : null);
     }
 
@@ -147,6 +187,11 @@ class MenuBuilderField extends Field
         }
 
         $menuItem->delete();
+    }
+
+    protected function failIfInvalid($validator, string $name): void
+    {
+        if ($validator->fails()) $this->failWith("{$name}: {$validator->errors()->first()}");
     }
 
     protected function failWith(string $message): void

@@ -16,17 +16,10 @@ use Illuminate\Support\Facades\Route;
 
 
 Route::get('/menus', [MenuBuilder::getMenuController(), 'getMenus']);
-Route::post('/menus/copy', [MenuBuilder::getMenuController(), 'copyMenuItemsToMenu']);
-
 Route::get('/menu/{menu}', [MenuBuilder::getMenuController(), 'getMenuItems']);
-Route::post('/menu/{menu}', [MenuBuilder::getMenuController(), 'saveMenuItems']);
 
-Route::post('/items', [MenuBuilder::getMenuController(), 'createMenuItem']);
+Route::post('/items/resolve', [MenuBuilder::getMenuController(), 'resolveMenuItem']);
 Route::post('/items/preview', [MenuBuilder::getMenuController(), 'previewMenuItem']);
-Route::get('/items/{menuItem}', [MenuBuilder::getMenuController(), 'getMenuItem']);
-Route::post('/items/{menuItem}', [MenuBuilder::getMenuController(), 'updateMenuItem']);
-Route::delete('/items/{menuItem}', [MenuBuilder::getMenuController(), 'deleteMenuItem']);
-Route::post('/items/{menuItem}/preview', [MenuBuilder::getMenuController(), 'previewMenuItem']);
-Route::post('/items/{menuItem}/duplicate', [MenuBuilder::getMenuController(), 'duplicateMenuItem']);
+Route::post('/items/prefill', [MenuBuilder::getMenuController(), 'prefillMenuItems']);
 
 Route::get('/menu-item-types/{menu}', [MenuBuilder::getMenuController(), 'getMenuItemTypes']);

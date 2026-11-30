@@ -34,5 +34,18 @@
   "novaMenuBuilder.unsavedChanges": "Es gibt ungespeicherte Änderungen. Sie werden erst beim Speichern des Menüs übernommen.",
   "novaMenuBuilder.menuChanged": "Das Menü wurde zwischenzeitlich geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
   "novaMenuBuilder.serverError": "Server-Fehler - bitte versuchen Sie es erneut.",
-  "novaMenuBuilder.menuTypeRequired": "Navigationsmenü-Typ ist erforderlich."
+  "novaMenuBuilder.menuTypeRequired": "Navigationsmenü-Typ ist erforderlich.",
+  "novaMenuBuilder.locales": "Sprachen",
+  "novaMenuBuilder.onlyThisLocale": "Nur :locale ändern",
+  "novaMenuBuilder.onlyThisLocaleHelp": "Andernfalls gelten Änderungen auch für die anderen Sprachen, sofern diese nicht angepasst wurden. Namen und Status werden immer pro Sprache gespeichert.",
+  "novaMenuBuilder.subItemsDeleted": "Diese Unterpunkte sind in keiner anderen Sprache vorhanden und werden gelöscht: :items",
+  "novaMenuBuilder.delConfirmModalDescLocales": "Der Menüpunkt wird aus diesen Sprachen gelöscht: :locales. Um ihn nur in einigen auszublenden, bearbeiten Sie ihn stattdessen.",
+  "novaMenuBuilder.customisedInLocale": "Angepasst in :locale",
+  "novaMenuBuilder.prefillLocale": ":locale aus :from vorausfüllen",
+  "novaMenuBuilder.localePrefilled": ":count Menüpunkte wurden zu :locale hinzugefügt.",
+  "novaMenuBuilder.parentsAdded": "Ebenfalls zu den Sprachen der Unterpunkte hinzugefügt: :items",
+  "novaMenuBuilder.restore": "Wiederherstellen",
+  "novaMenuBuilder.pendingNew": "Neu, noch nicht gespeichert",
+  "novaMenuBuilder.pendingEdited": "Geändert, noch nicht gespeichert",
+  "novaMenuBuilder.pendingDeleted": "Wird beim Speichern des Menüs entfernt"
 }

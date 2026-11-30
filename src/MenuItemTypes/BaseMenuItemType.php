@@ -92,6 +92,19 @@ abstract class BaseMenuItemType
     }
 
     /**
+     * Called when an item is added to a locale, ie to set its translated name.
+     *
+     * The changes are only applied to the given locale. The item must not be saved.
+     *
+     * @param \Outl1ne\MenuBuilder\Models\MenuItem $item
+     * @param string $locale
+     */
+    public static function localizeItem($item, string $locale): void
+    {
+        //
+    }
+
+    /**
      * Get the rules for the resource.
      *
      * @return array A key-value map of attributes and rules.

@@ -2,10 +2,15 @@
 
 namespace Outl1ne\MenuBuilder\Tests;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Outl1ne\MenuBuilder\Models\Menu;
+use Illuminate\Support\Facades\Schema;
 use Outl1ne\MenuBuilder\Models\MenuItem;
+use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Validation\ValidationException;
 use Outl1ne\MenuBuilder\Nova\Fields\MenuBuilderField;
+use Outl1ne\MenuBuilder\Nova\Resources\MenuResource;
 use Outl1ne\MenuBuilder\MenuItemTypes\MenuItemTextType;
 use Outl1ne\MenuBuilder\MenuItemTypes\MenuItemStaticURLType;
 
@@ -16,6 +21,11 @@ class SyncMenuItemsTest extends TestCase
     public function setUp(): void
     {
         parent::setUp();
+
+        $this->app['config']->set('nova-menu.locales', ['en' => 'English', 'de' => 'German', 'fr' => 'French']);
+        $this->app['config']->set('nova-menu.menu_item_types', [
+            MenuItemTextType::class, MenuItemStaticURLType::class, LocalizedType::class,
+        ]);
 
         $this->menu = Menu::create(['name' => 'Main', 'slug' => 'main']);
     }
@@ -30,19 +40,16 @@ class SyncMenuItemsTest extends TestCase
         $hidden = $this->createItem('Hidden', ['class' => 'App\\Removed', 'order' => 9]);
 
         $this->sync([
-            'items' => [
-                // Moved out of a deleted parent and to the front
-                ['id' => $sale->id, 'children' => [
-                    ['id' => null, 'changes' => $this->changes('New', ['data->icon' => 'star']), 'children' => []],
-                ]],
-                // Changed after being duplicated
-                ['id' => $home->id, 'changes' => $this->changes('Start'), 'children' => []],
-                ['id' => null, 'source_id' => $home->id, 'children' => []],
-                // Duplicate of an item that gets deleted
-                ['id' => null, 'source_id' => $shoes->id, 'children' => []],
-            ],
-            'deleted' => [$shop->id, $shoes->id, $sneakers->id],
-        ]);
+            // Moved out of a deleted parent and to the front
+            ['id' => $sale->id, 'children' => [
+                ['id' => null, 'changes' => $this->changes('New', ['data' => ['icon' => 'star']]), 'children' => []],
+            ]],
+            // Changed after being duplicated
+            ['id' => $home->id, 'changes' => $this->changes('Start'), 'children' => []],
+            ['id' => null, 'source_id' => $home->id, 'children' => []],
+            // Duplicate of an item that gets deleted
+            ['id' => null, 'source_id' => $shoes->id, 'children' => []],
+        ], [$shop->id, $shoes->id, $sneakers->id]);
 
         $this->assertSame([
             ['Sale', [['New', []]]],
@@ -50,7 +57,7 @@ class SyncMenuItemsTest extends TestCase
             ['Home', []],
             ['Shoes', []],
             ['Hidden', []],
-        ], $this->tree());
+        ], $this->tree('en'));
 
         $this->assertNull(MenuItem::find($sneakers->id));
         $this->assertNotNull(MenuItem::find($hidden->id));
@@ -59,45 +66,68 @@ class SyncMenuItemsTest extends TestCase
 
         $copy = MenuItem::firstWhere('name', 'Home');
         $this->assertNotSame($home->id, $copy->id);
-        $this->assertEmpty($copy->enabled);
+        $this->assertFalse($copy->enabled);
         $this->assertSame(['icon' => 'house'], $copy->data);
     }
 
-    public function test_it_copies_items_deleted_from_another_locale_and_leaves_unsent_locales_alone()
+    public function test_items_are_moved_in_all_locales()
     {
-        $en = $this->createItem('Home');
-        $de = $this->createItem('Start', ['locale' => 'de']);
+        $a = $this->createItem('A', ['locales' => ['en', 'de'], 'order' => 1]);
+        $b = $this->createItem('B', ['locales' => ['de'], 'order' => 2]);
+        $c = $this->createItem('C', ['locales' => ['en', 'de'], 'order' => 3]);
 
-        (new MenuBuilderField('', 'menu_items'))->syncMenuItems($this->menu, [
-            'en' => ['items' => [], 'deleted' => [$en->id]],
-            'fr' => ['items' => [['id' => null, 'source_id' => $en->id, 'children' => []]], 'deleted' => []],
+        $this->assertSame([['A', []], ['C', []]], $this->tree('en'));
+
+        $this->sync([
+            ['id' => $c->id, 'children' => [['id' => $b->id, 'children' => []]]],
+            ['id' => $a->id, 'children' => []],
         ]);
 
-        $this->assertNull(MenuItem::find($en->id));
-        $this->assertSame('fr', MenuItem::firstWhere('name', 'Home')->locale);
-        $this->assertNotNull($de->fresh());
+        $this->assertSame([['C', []], ['A', []]], $this->tree('en'));
+        $this->assertSame([['C', [['B', []]]], ['A', []]], $this->tree('de'));
+        $this->assertSame([], $this->tree('fr'));
     }
 
-    public function test_duplicates_only_keep_fillable_attributes_but_copies_keep_everything()
+    public function test_sub_items_must_be_in_the_locales_of_their_parent()
     {
-        \Illuminate\Support\Facades\Schema::table((new MenuItem)->getTable(), fn ($table) => $table->integer('copy_of')->nullable());
+        $parent = $this->createItem('Parent', ['locales' => ['en']]);
+        $child = $this->createItem('Child', ['locales' => ['en', 'de']]);
+        $tree = fn ($changes = null) => [
+            ['id' => $parent->id, 'changes' => $changes, 'children' => [['id' => $child->id, 'children' => []]]],
+        ];
 
-        $item = $this->createItem('Home', ['value' => 'x', 'data' => ['icon' => 'house']]);
-        $item->forceFill(['copy_of' => 7, 'nestable' => false])->save();
-        $copy = ['id' => null, 'source_id' => $item->id, 'children' => []];
+        $this->assertSyncFails($tree());
+        $this->assertNull($child->fresh()->parent_id);
 
-        (new MenuBuilderField('', 'menu_items'))->syncMenuItems($this->menu, [
-            'en' => ['items' => [['id' => $item->id, 'children' => []], $copy], 'deleted' => []],
-            'de' => ['items' => [$copy], 'deleted' => []],
+        $this->sync($tree($this->changes('Parent', ['locales' => ['en', 'de']])));
+        $this->assertSame([['Parent', [['Child', []]]]], $this->tree('de'));
+    }
+
+    public function test_duplicates_only_keep_package_columns_but_copies_from_other_menus_keep_everything()
+    {
+        Schema::table((new MenuItem)->getTable(), fn ($table) => $table->integer('related_id')->nullable());
+
+        $item = $this->createItem('Home', [
+            'value' => 'x',
+            'data' => ['icon' => 'house'],
+            'locales' => ['en', 'de'],
+            'translations' => ['de' => ['name' => 'Start']],
         ]);
+        $item->forceFill(['related_id' => 7, 'nestable' => false])->save();
+        $copy = ['id' => null, 'source_id' => $item->id, 'children' => []];
+        $other = Menu::create(['name' => 'Other', 'slug' => 'other']);
 
-        $duplicate = MenuItem::where('locale', 'en')->where('id', '!=', $item->id)->first();
-        $this->assertNull($duplicate->copy_of);
+        $this->sync([['id' => $item->id, 'children' => []], $copy]);
+        (new MenuBuilderField('', 'menu_items'))->syncMenuItems($other, ['items' => [$copy], 'deleted' => []]);
+
+        $duplicate = MenuItem::where('menu_id', $this->menu->id)->where('id', '!=', $item->id)->first();
+        $this->assertNull($duplicate->related_id);
         $this->assertEquals(0, $duplicate->nestable);
         $this->assertSame(['x', ['icon' => 'house']], [$duplicate->value, $duplicate->data]);
+        $this->assertSame([['Start', []], ['Start', []]], $this->tree('de'));
 
-        $this->assertEquals(7, MenuItem::firstWhere('locale', 'de')->copy_of);
-        $this->assertEquals(7, $item->fresh()->copy_of);
+        $this->assertEquals(7, MenuItem::firstWhere('menu_id', $other->id)->related_id);
+        $this->assertEquals(7, $item->fresh()->related_id);
     }
 
     public function test_it_rejects_items_of_another_menu()
@@ -106,78 +136,269 @@ class SyncMenuItemsTest extends TestCase
         $foreign = $this->createItem('Foreign', ['menu_id' => $other->id]);
 
         // Deleting is a no-op
-        $this->sync(['items' => [], 'deleted' => [$foreign->id]]);
+        $this->sync([], [$foreign->id]);
         $this->assertNotNull($foreign->fresh());
 
-        $this->expectException(ValidationException::class);
-        $this->sync(['items' => [['id' => $foreign->id, 'children' => []]], 'deleted' => []]);
+        $this->assertSyncFails([['id' => $foreign->id, 'children' => []]]);
     }
 
-    public function test_it_rejects_missing_sources()
+    public function test_it_rejects_missing_sources_and_repeated_items()
     {
+        $item = $this->createItem('Home');
+
+        $this->assertSyncFails([['id' => null, 'source_id' => 999, 'children' => []]]);
+        $this->assertSyncFails([
+            ['id' => $item->id, 'children' => []],
+            ['id' => $item->id, 'children' => []],
+        ]);
+    }
+
+    public function test_it_rejects_the_payload_of_older_versions()
+    {
+        $request = NovaRequest::create('/', 'PUT', ['menu_items' => json_encode(['en' => ['items' => [], 'deleted' => []]])]);
+
         $this->expectException(ValidationException::class);
-        $this->sync(['items' => [['id' => null, 'source_id' => 999, 'children' => []]], 'deleted' => []]);
+        (new MenuBuilderField('', 'menu_items'))->fill($request, $this->menu);
+    }
+
+    public function test_saving_touches_the_menu()
+    {
+        $this->menu->forceFill(['updated_at' => now()->subDay()])->save();
+        $this->sync([]);
+        $this->assertTrue($this->menu->fresh()->updated_at->isToday());
     }
 
     public function test_it_validates_changes_and_ignores_protected_attributes()
     {
         $item = $this->createItem('Home');
         $other = Menu::create(['name' => 'Other', 'slug' => 'other']);
+        $fails = fn ($changes) => $this->assertSyncFails([['id' => $item->id, 'changes' => $changes, 'children' => []]]);
 
-        $this->sync([
-            'items' => [['id' => $item->id, 'changes' => $this->changes('Home', [
-                'id' => 999, 'parent_id' => 999, 'order' => 999, 'menu_id' => $other->id, 'locale' => 'fr',
-            ]), 'children' => []]],
-            'deleted' => [],
-        ]);
+        $this->sync([['id' => $item->id, 'changes' => $this->changes('Home', [
+            'id' => 999, 'parent_id' => 999, 'order' => 999, 'menu_id' => $other->id,
+            'locales' => ['en', 'de'],
+            'translations' => ['de' => ['name' => 'Start', 'parent_id' => 999], 'xx' => ['name' => 'X']],
+        ]), 'children' => []]]);
 
-        $this->assertSame([['Home', []]], $this->tree());
+        $this->assertSame([['Home', []]], $this->tree('en'));
+        $this->assertSame(['de' => ['name' => 'Start']], $item->fresh()->translations);
 
-        try {
-            $this->sync(['items' => [
-                ['id' => null, 'changes' => $this->changes('Link', ['class' => MenuItemStaticURLType::class]), 'children' => []],
-            ], 'deleted' => []]);
-            $this->fail('Expected a validation error');
-        } catch (ValidationException $e) {
-            $this->assertStringStartsWith('Link: ', $e->errors()['menu_items'][0]);
-        }
+        $fails($this->changes('Home', ['locales' => []]));
+        $fails($this->changes('Home', ['locales' => ['xx']]));
+        $fails($this->changes('Home', ['locales' => ['en', 'en']]));
+        $fails($this->changes('Home', ['class' => self::class]));
+
+        // Values of each locale are validated
+        $url = ['class' => MenuItemStaticURLType::class, 'value' => '/', 'locales' => ['en', 'de']];
+        $message = $fails($this->changes('Link', $url + ['translations' => ['de' => ['name' => 'Verweis', 'value' => '']]]));
+        $this->assertStringStartsWith('Verweis (de): ', $message);
+
+        $this->sync([['id' => $item->id, 'changes' => $this->changes('Link', $url), 'children' => []]]);
+        $this->assertSame('/', $item->fresh()->value);
     }
 
-    public function test_preview_validates_without_saving()
+    public function test_changes_apply_to_locales_that_have_not_been_customised()
     {
-        $item = $this->createItem('Home');
-        $payload = $this->changes('Start', ['menu_id' => $this->menu->id, 'locale' => 'en', 'data->icon' => 'star']);
+        $item = $this->createItem('Home', ['value' => '/', 'data' => ['q' => 'a', 'icon' => 'x'], 'locales' => ['en', 'de', 'fr']]);
+        $values = fn ($changes = []) => $changes + [
+            'name' => 'Home', 'enabled' => true, 'target' => '_self', 'value' => '/', 'class' => MenuItemTextType::class, 'data' => ['q' => 'a', 'icon' => 'x'],
+        ];
 
-        $this->app['config']->set('nova-menu.menu_item_types', [MenuItemTextType::class]);
-        $this->withoutMiddleware();
-        \Illuminate\Support\Facades\Gate::define('viewNova', fn ($user = null) => true);
+        // Nothing changed
+        $this->assertSame([], $item->fillForLocale($values(), 'de')->translations);
 
-        $this->postJson("/nova-vendor/nova-menu/items/{$item->id}/preview", $payload)
+        // Only one locale
+        $item->fillForLocale($values(['data' => ['q' => 'b', 'icon' => 'x']]), 'de', true);
+        $this->assertSame(['de' => ['data' => ['q' => 'b']]], $item->translations);
+
+        // Others follow, except for the customised value
+        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'icon' => 'y']]), 'en');
+        $this->assertSame(['/home', '_blank', ['q' => 'c', 'icon' => 'y']], $this->valuesIn($item, 'fr'));
+        $this->assertSame(['/home', '_blank', ['q' => 'b', 'icon' => 'y']], $this->valuesIn($item, 'de'));
+
+        // The customised value stays customised
+        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'd', 'icon' => 'y']]), 'de');
+        $this->assertSame('c', $item->forLocale('en')->data['q']);
+        $this->assertSame('d', $item->forLocale('de')->data['q']);
+
+        // It can be emptied
+        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => null, 'icon' => 'y']]), 'de');
+        $this->assertNull($item->forLocale('de')->data['q']);
+
+        // It follows again, once it's the same as the shared one
+        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'icon' => 'y']]), 'de');
+        $this->assertSame([], $item->translations);
+
+        // Names and states are always kept per locale
+        $item->fillForLocale(['name' => 'Start', 'enabled' => false], 'de');
+        $this->assertSame(['de' => ['name' => 'Start', 'enabled' => false]], $item->translations);
+        $this->assertSame(['Home', true], [$item->forLocale('en')->name, $item->forLocale('en')->enabled]);
+        $this->assertSame(['Start', false], [$item->forLocale('de')->name, $item->forLocale('de')->enabled]);
+
+        // Custom fields can have the same names as attributes
+        $item->fillForLocale(['data' => ['name' => 'x', 'enabled' => '1']], 'en');
+        $this->assertSame(['name' => 'x', 'enabled' => '1'], $item->forLocale('fr')->data);
+    }
+
+    public function test_items_of_one_locale_have_no_translations()
+    {
+        $item = $this->createItem('Home', ['locales' => ['de'], 'translations' => ['de' => ['name' => 'Start']]]);
+        $item->fillForLocale(['name' => 'Anfang', 'enabled' => false, 'data' => ['a' => 1]], 'de', true);
+
+        $this->assertSame(['Anfang', false, ['a' => 1], []], [$item->name, $item->enabled, $item->data, $item->translations]);
+    }
+
+    public function test_changing_the_type_resets_the_values_of_all_locales()
+    {
+        $item = $this->createItem('Home', [
+            'locales' => ['en', 'de'],
+            'data' => ['q' => 'a'],
+            'translations' => ['de' => ['name' => 'Start', 'value' => '/de', 'data' => ['q' => 'b']]],
+        ]);
+        $item->fillForLocale(['class' => MenuItemStaticURLType::class, 'value' => '/', 'data' => []], 'en');
+
+        $this->assertSame(['de' => ['name' => 'Start']], $item->translations);
+        $this->assertSame(['/', '_self', []], $this->valuesIn($item, 'de'));
+    }
+
+    public function test_removed_locales_keep_their_values()
+    {
+        $item = $this->createItem('Home', ['locales' => ['en', 'de'], 'translations' => ['de' => ['name' => 'Start']]]);
+
+        $item->setLocales(['en']);
+        $this->assertSame(['en'], $item->locales);
+
+        $item->setLocales(['en', 'de', 'fr']);
+        $this->assertSame(['en', 'de', 'fr'], $item->locales);
+        $this->assertSame('Start', $item->forLocale('de')->name);
+        $this->assertSame('Home', $item->forLocale('fr')->name);
+    }
+
+    public function test_types_can_localize_items()
+    {
+        $item = $this->createItem('Home', [
+            'class' => LocalizedType::class,
+            'locales' => ['en', 'de'],
+            'data' => ['q' => 'a'],
+            'translations' => ['de' => ['name' => 'Start', 'data' => ['q' => 'b']]],
+        ]);
+
+        $item->addLocale('fr', 'de');
+
+        $this->assertSame(['fr: Start', false, ['q' => 'b']], [
+            $item->forLocale('fr')->name, $item->forLocale('fr')->enabled, $item->forLocale('fr')->data,
+        ]);
+        $this->assertSame(['Home', true, 'Start'], [
+            $item->forLocale('en')->name, $item->forLocale('en')->enabled, $item->forLocale('de')->name,
+        ]);
+
+        // Not when they're restored
+        $item->setLocales(['en'])->addLocale('de', 'fr');
+        $this->assertSame('Start', $item->forLocale('de')->name);
+    }
+
+    public function test_endpoints_do_not_save()
+    {
+        $item = $this->createItem('Home', ['locales' => ['en', 'de'], 'data' => ['q' => 'a']]);
+        $this->createItem('Sub', ['parent_id' => $item->id, 'locales' => ['de']]);
+        $this->authorizeNova();
+
+        $tree = $this->getJson("/nova-vendor/nova-menu/menu/{$this->menu->id}")
             ->assertOk()
-            ->assertJsonPath('item.id', $item->id)
-            ->assertJsonPath('item.name', 'Start')
-            ->assertJsonPath('item.data.icon', 'star')
-            ->assertJsonPath('changes', $payload);
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.display.de.name', 'Home')
+            ->assertJsonPath('0.children.0.locales', ['de'])
+            ->assertJsonMissingPath('0.fields')
+            ->json();
 
-        $this->postJson('/nova-vendor/nova-menu/items/preview', $payload)
+        $payload = [
+            'item' => $tree[0], 'menu_id' => $this->menu->id, 'locale' => 'de', 'locales' => ['en', 'de', 'fr'], 'only_this_locale' => true,
+            'name' => 'Start', 'class' => MenuItemTextType::class, 'value' => null, 'target' => '_self', 'enabled' => true, 'nestable' => true, 'data->q' => 'b',
+        ];
+
+        $preview = $this->postJson('/nova-vendor/nova-menu/items/preview', $payload)
             ->assertOk()
-            ->assertJsonMissingPath('item.id')
-            ->assertJsonPath('item.enabledClass', 'enabled')
-            ->assertJsonPath('item.nestable', true);
+            ->assertJsonPath('id', $item->id)
+            ->assertJsonPath('name', 'Home')
+            ->assertJsonPath('translations', ['de' => ['data' => ['q' => 'b'], 'name' => 'Start']])
+            ->assertJsonPath('display.de.name', 'Start')
+            ->assertJsonPath('display.de.isCustomised', true)
+            ->assertJsonPath('display.fr.isCustomised', false)
+            ->json();
 
-        $this->postJson('/nova-vendor/nova-menu/items/preview', ['name' => ''] + $payload)->assertJsonValidationErrors('name');
-        $this->postJson('/nova-vendor/nova-menu/items/preview', ['class' => ''] + $payload)->assertJsonValidationErrors('class');
+        $this->postJson('/nova-vendor/nova-menu/items/resolve', ['item' => $preview, 'locale' => 'de'])
+            ->assertOk()
+            ->assertJsonPath('name', 'Start')
+            ->assertJsonPath('data.q', 'b')
+            ->assertJsonPath('fields', []);
 
-        $this->assertSame([['Home', []]], $this->tree());
+        $this->postJson('/nova-vendor/nova-menu/items/prefill', ['items' => [$tree[0]['children'][0]], 'locales' => ['fr'], 'from' => 'de'])
+            ->assertOk()
+            ->assertJsonPath('0.locales', ['de', 'fr'])
+            ->assertJsonPath('0.display.fr.name', 'Sub');
+
+        // A new item
+        $this->postJson('/nova-vendor/nova-menu/items/preview', ['item' => null, 'only_this_locale' => false] + $payload)
+            ->assertOk()
+            ->assertJsonPath('id', null)
+            ->assertJsonPath('name', 'Start')
+            ->assertJsonPath('enabled', true)
+            ->assertJsonPath('nestable', true)
+            ->assertJsonPath('locales', ['de', 'en', 'fr'])
+            ->assertJsonPath('translations', []);
+
+        $fails = fn ($changes, $key) => $this->postJson('/nova-vendor/nova-menu/items/preview', $changes + $payload)->assertJsonValidationErrors($key);
+        $fails(['name' => ''], 'name');
+        $fails(['class' => ''], 'class');
+        $fails(['class' => self::class], 'class');
+        $fails(['class' => MenuItemStaticURLType::class, 'value' => '/'], 'class'); // Can't be changed in only one locale
+        $fails(['locales' => []], 'locales');
+        $fails(['locales' => ['xx']], 'locales.0');
+
+        $this->assertSame([['Home', [['Sub', []]]]], $this->tree('de'));
+        $this->assertSame([], $this->tree('fr'));
+    }
+
+    public function test_the_type_of_a_menu_can_only_be_chosen_when_creating_it()
+    {
+        $this->app['config']->set('nova-menu.menus', ['main' => ['name' => 'Main menu'], 'footer' => ['name' => 'Footer menu']]);
+        $request = NovaRequest::create('/', 'PUT', ['name' => 'Renamed', 'slug' => 'footer', 'editing' => true, 'editMode' => 'update']);
+        $this->app->instance('request', $request);
+        $resource = new MenuResource($this->menu);
+
+        $create = $resource->creationFields($request)->where('attribute', 'slug')->values();
+        $this->assertSame(['select-field'], $create->pluck('component')->all());
+
+        $update = $resource->updateFields($request)->where('attribute', 'slug')->values();
+        $this->assertSame(['menu-builder-text-field'], $update->pluck('component')->all());
+
+        [$menu] = MenuResource::fillForUpdate($request, $this->menu);
+        $this->assertSame(['Renamed', 'main'], [$menu->name, $menu->slug]);
+    }
+
+    public function test_migration_keeps_items_in_their_locale()
+    {
+        $migration = require __DIR__ . '/../database/migrations/2026_12_01_000000_add_locales_to_menu_items_table.php';
+        $en = $this->createItem('Home', ['locales' => ['en', 'de']]);
+        $de = $this->createItem('Start', ['locales' => ['de']]);
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn($en->getTable(), 'locales'));
+
+        $migration->up();
+        $this->assertFalse(Schema::hasColumn($en->getTable(), 'locale'));
+        $this->assertSame([['en'], ['de']], [$en->fresh()->locales, $de->fresh()->locales]);
     }
 
     private function createItem(string $name, array $attributes = [])
     {
         return MenuItem::create(array_merge([
             'menu_id' => $this->menu->id,
-            'locale' => 'en',
+            'locales' => ['en'],
+            'translations' => [],
             'name' => $name,
             'class' => MenuItemTextType::class,
+            'target' => '_self',
             'order' => 1,
             'enabled' => true,
         ], $attributes));
@@ -191,18 +412,62 @@ class SyncMenuItemsTest extends TestCase
             'value' => null,
             'target' => '_self',
             'enabled' => true,
+            'nestable' => true,
+            'data' => [],
+            'locales' => ['en'],
+            'translations' => [],
         ], $attributes);
     }
 
-    private function sync(array $state)
+    private function sync(array $items, array $deleted = [])
     {
-        (new MenuBuilderField('', 'menu_items'))->syncMenuItems($this->menu, ['en' => $state]);
+        (new MenuBuilderField('', 'menu_items'))->syncMenuItems($this->menu, compact('items', 'deleted'));
     }
 
-    private function tree($items = null)
+    private function assertSyncFails(array $items): string
     {
-        return ($items ?? $this->menu->rootMenuItems()->where('locale', 'en')->get())
-            ->map(fn ($item) => [$item->name, $this->tree($item->children)])
-            ->all();
+        DB::beginTransaction();
+
+        try {
+            $this->sync($items);
+        } catch (ValidationException $e) {
+            $this->addToAssertionCount(1);
+            return $e->errors()['menu_items'][0];
+        } finally {
+            DB::rollBack();
+        }
+
+        $this->fail('Expected a validation error');
+    }
+
+    private function authorizeNova()
+    {
+        $this->withoutMiddleware();
+        Gate::define('viewNova', fn ($user = null) => true);
+    }
+
+    private function valuesIn($item, string $locale)
+    {
+        $item = $item->forLocale($locale);
+
+        return [$item->value, $item->target, $item->data];
+    }
+
+    private function tree(string $locale)
+    {
+        $format = function ($items) use (&$format) {
+            return collect($items)->map(fn ($item) => [$item['name'], $format($item['children'])])->all();
+        };
+
+        return $format($this->menu->fresh()->formatForAPI($locale)['menuItems']);
+    }
+}
+
+class LocalizedType extends MenuItemTextType
+{
+    public static function localizeItem($item, string $locale): void
+    {
+        $item->name = "{$locale}: {$item->name}";
+        $item->enabled = false;
     }
 }

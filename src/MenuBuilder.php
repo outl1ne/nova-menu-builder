@@ -130,6 +130,14 @@ class MenuBuilder extends Tool
         return config('nova-menu.menu_item_types', []);
     }
 
+    /**
+     * Returns the types that the items of a menu can have.
+     */
+    public static function getMenuItemTypesOf($menu): array
+    {
+        return array_merge(static::getMenuItemTypes(), static::getMenus()[$menu?->slug]['menu_item_types'] ?? []);
+    }
+
     public static function getMenus()
     {
         return config('nova-menu.menus', []);

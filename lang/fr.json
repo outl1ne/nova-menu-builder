@@ -35,7 +35,20 @@
   "novaMenuBuilder.menuChanged": "Le menu a été modifié entre-temps. Veuillez recharger la page et réessayer.",
   "novaMenuBuilder.serverError": "Erreur serveur, veuillez réessayer.",
   "novaMenuBuilder.menuTypeRequired": "Le type de menu est requis.",
-  "novaMenuBuilder.copyMenuItemsFromTitle": "Copier les éléments de menu depuis",
+  "novaMenuBuilder.copyMenuItemsFromTitle": "Copier les éléments d'un autre menu",
   "novaMenuBuilder.copyMenuItemsButtonTitle": "Copier les éléments",
-  "novaMenuBuilder.locale": "Locale"
+  "novaMenuBuilder.locale": "Locale",
+  "novaMenuBuilder.locales": "Langues",
+  "novaMenuBuilder.onlyThisLocale": "Modifier uniquement :locale",
+  "novaMenuBuilder.onlyThisLocaleHelp": "Sinon, les modifications s'appliquent aussi aux autres langues, sauf si elles ont été personnalisées. Les noms et les états sont toujours propres à chaque langue.",
+  "novaMenuBuilder.subItemsDeleted": "Ces sous-éléments n'existent dans aucune autre langue et seront supprimés : :items",
+  "novaMenuBuilder.delConfirmModalDescLocales": "L'élément de menu sera supprimé de ces langues : :locales. Pour le masquer dans certaines d'entre elles, modifiez-le plutôt.",
+  "novaMenuBuilder.customisedInLocale": "Personnalisé en :locale",
+  "novaMenuBuilder.prefillLocale": "Préremplir :locale depuis :from",
+  "novaMenuBuilder.localePrefilled": ":count éléments de menu ont été ajoutés à :locale.",
+  "novaMenuBuilder.parentsAdded": "Également ajoutés aux langues de leurs sous-éléments : :items",
+  "novaMenuBuilder.restore": "Restaurer",
+  "novaMenuBuilder.pendingNew": "Nouveau, pas encore enregistré",
+  "novaMenuBuilder.pendingEdited": "Modifié, pas encore enregistré",
+  "novaMenuBuilder.pendingDeleted": "Sera supprimé à l'enregistrement du menu"
 }

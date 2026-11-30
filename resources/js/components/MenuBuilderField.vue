@@ -4,23 +4,21 @@
       :locales="field.locales"
       :resourceId="resourceId"
       :activeLocale="selectedLocale"
+      :prefillLocales="prefillLocales"
       :menuCount="field.menuCount"
       :showDuplicate="field.showDuplicate"
       :readonly="readonly"
       @addMenuItem="openAddModal"
       @changeLocale="setSelectedLocale"
       @copyItems="copyItems"
+      @prefillLocale="prefillLocale"
     />
 
     <HelpText class="help-text-error o1-px-3 o1-pb-3" v-if="hasError">{{ firstError }}</HelpText>
 
     <!-- Displayed next to the save buttons, if they're always visible -->
     <Teleport :to="footer" :disabled="!footer">
-      <HelpText
-        v-if="hasUnsavedChanges"
-        class="menu-builder-unsaved-changes o1-px-3 o1-pb-3"
-        dusk="menu-builder-unsaved-changes"
-      >
+      <HelpText v-if="changed" class="menu-builder-unsaved-changes o1-px-3 o1-pb-3" dusk="menu-builder-unsaved-changes">
         {{ __('novaMenuBuilder.unsavedChanges') }}
       </HelpText>
     </Teleport>
@@ -32,25 +30,31 @@
     <no-menu-items-placeholder
       :readonly="readonly"
       @onAddClick="openAddModal"
-      v-if="!loadingMenuItems && !menuItems.length"
+      v-if="!loadingMenuItems && !visibleItems.length"
     />
 
     <menu-builder
-      v-if="!loadingMenuItems && menuItems.length"
+      v-if="!loadingMenuItems && visibleItems.length"
       :key="selectedLocale"
       @duplicateMenuItem="duplicateMenuItem"
       @editMenu="editMenu"
-      @onMenuChange="markAsChanged"
+      @moveItem="moveItem"
       @removeMenu="removeMenu"
+      @restoreItem="restoreItem"
       @saveMenuLocalState="saveMenuLocalState"
+      :active-locale="selectedLocale"
+      :locales="field.locales"
+      :used-locales="usedLocales"
       :max-depth="field.maxDepth"
       :readonly="readonly"
-      :value="menuItems"
-      @input="menuItems = $event"
+      :value="visibleItems"
+      @input="visibleItems = $event"
     />
 
     <template v-if="!readonly">
       <update-menu-item-modal
+        :active-locale="selectedLocale"
+        :locales="field.locales"
         :max-depth="field.maxDepth"
         :linkType="linkType"
         :menuItemTypes="menuItemTypes"
@@ -70,6 +74,7 @@
 
       <delete-menu-item-modal
         :itemToDelete="itemToDelete"
+        :locales="field.locales"
         :showModal="showDeleteModal"
         @closeModal="closeModal"
         @confirmItemDelete="confirmItemDelete"
@@ -80,6 +85,21 @@
 
 <script>
 import api from '../api';
+import {
+  findAncestors,
+  findItem,
+  findSiblings,
+  getAttributes,
+  getName,
+  isRemoved,
+  markAsSaved,
+  moveItem,
+  project,
+  restore,
+  serialize,
+  walk,
+  walkRemaining,
+} from '../tree';
 import { FormField, HandlesValidationErrors } from 'laravel-nova';
 import MenuBuilderHeader from './core/MenuBuilderHeader';
 import UpdateMenuItemModal from './modals/UpdateMenuItemModal';
@@ -88,6 +108,8 @@ import NoMenuItemsPlaceholder from './core/NoMenuItemsPlaceholder';
 import HandlesCollapsibleState from '../mixins/HandlesCollapsibleState';
 
 const clone = value => JSON.parse(JSON.stringify(value));
+
+const toRequest = item => ({ ...getAttributes(item), id: item.isNew ? null : item.id });
 
 export default {
   mixins: [FormField, HandlesValidationErrors, HandlesCollapsibleState],
@@ -118,12 +140,16 @@ export default {
       enabled: true,
       nestable: true,
       classProp: [],
+      locales: [],
     },
 
     // Everything is kept here until the resource itself is saved
-    // { [locale]: { items, types, deleted, changed } }
-    staged: {},
+    items: null, // Items of all locales
+    changed: false,
     newItemCount: 0,
+
+    types: {}, // { [locale]: types }
+    visibleItems: [], // Items of the selected locale
 
     footer: null,
   }),
@@ -140,7 +166,9 @@ export default {
     const editor = this.$el.closest('.menu-editor');
     if (editor) this.footer = editor.closest('form').lastElementChild;
 
-    this.loadLocale(this.selectedLocale);
+    this.resetNewItem();
+    this.loadItems();
+    this.loadTypes(this.selectedLocale);
   },
 
   computed: {
@@ -148,67 +176,68 @@ export default {
     readonly: () => false,
 
     loadingMenuItems() {
-      return !this.staged[this.selectedLocale];
-    },
-
-    hasUnsavedChanges() {
-      return Object.values(this.staged).some(state => state.changed);
-    },
-
-    menuItems: {
-      get() {
-        return this.loadingMenuItems ? [] : this.staged[this.selectedLocale].items;
-      },
-      set(items) {
-        this.staged[this.selectedLocale].items = items;
-      },
+      return !this.items || !this.types[this.selectedLocale];
     },
 
     menuItemTypes() {
-      return this.loadingMenuItems ? [] : this.staged[this.selectedLocale].types;
+      return this.types[this.selectedLocale] || [];
+    },
+
+    // Locales that the menu has items in
+    usedLocales() {
+      const used = new Set();
+      walk(this.items || [], item => item.locales.forEach(locale => used.add(locale)));
+      return Object.keys(this.field.locales).filter(locale => used.has(locale));
+    },
+
+    // Locales that have items, which the selected locale doesn't have
+    prefillLocales() {
+      const missing = new Set();
+      walkRemaining(this.items || [], item => {
+        if (!item.locales.includes(this.selectedLocale)) item.locales.forEach(locale => missing.add(locale));
+      });
+      return this.usedLocales.filter(locale => missing.has(locale));
     },
 
     newItemData() {
-      const { children, fields, changes, ...newItem } = this.newItem;
+      const { id, children, fields, display, saved, data, translations, onlyThisLocale, ...newItem } = this.newItem;
 
       return {
         ...newItem,
+        item: id ? toRequest(findItem(this.items, id)) : null,
         locale: this.selectedLocale,
         class: this.linkType.class || '',
         menu_id: this.resourceId,
+        only_this_locale: !!onlyThisLocale,
       };
     },
   },
 
   methods: {
     fill(formData) {
-      const changed = Object.entries(this.staged).filter(([locale, state]) => state.changed);
-      if (!changed.length) return;
+      if (!this.changed) return;
 
-      const payload = changed.map(([locale, { items, deleted }]) => [
-        locale,
-        { items: this.serializeItems(items), deleted },
-      ]);
-
-      formData.append(this.fieldAttribute, JSON.stringify(Object.fromEntries(payload)));
-    },
-
-    serializeItems(items) {
-      return items.map(item => ({
-        id: item.isNew ? null : item.id,
-        source_id: item.source_id,
-        changes: item.changes,
-        children: this.serializeItems(item.children || []),
-      }));
+      formData.append(this.fieldAttribute, JSON.stringify(serialize(this.items)));
     },
 
     setSelectedLocale(locale) {
       this.selectedLocale = locale;
-      this.loadLocale(locale);
+      this.loadTypes(locale);
+      this.refresh();
+    },
+
+    refresh() {
+      this.visibleItems = project(this.items || [], this.selectedLocale);
+    },
+
+    markAsChanged() {
+      this.changed = true;
+      this.refresh();
     },
 
     openAddModal() {
       this.update = false;
+      this.resetNewItem();
       this.showAddModal = true;
     },
 
@@ -218,44 +247,27 @@ export default {
       this.resetNewItem();
     },
 
-    async loadLocale(locale) {
-      if (this.staged[locale]) return;
-
+    async loadItems() {
       try {
-        const [items, types] = await Promise.all([
-          api.getItems(this.resourceId, locale),
-          this.readonly ? { data: [] } : api.getMenuItemTypes(this.resourceId, locale),
-        ]);
+        const { data } = await api.getItems(this.resourceId);
 
-        // Could've been loaded (and changed) already when the same locale was selected repeatedly
-        if (this.staged[locale]) return;
-
-        this.staged[locale] = {
-          items: this.setMenuItemProperties(
-            Object.values(items.data),
-            this.getMenuLocalState(),
-            this.field.collapsedAsDefault
-          ),
-          types: Object.values(types.data),
-          deleted: [],
-          changed: false,
-        };
+        this.items = markAsSaved(
+          this.setMenuItemProperties(data, this.getMenuLocalState(), this.field.collapsedAsDefault)
+        );
+        this.refresh();
       } catch (e) {
         this.handleErrors(e);
       }
     },
 
-    markAsChanged() {
-      this.staged[this.selectedLocale].changed = true;
-    },
+    async loadTypes(locale) {
+      if (this.types[locale]) return;
 
-    // Returns the list that the item is in
-    findSiblings(items, id) {
-      if (items.some(item => item.id === id)) return items;
-
-      for (const item of items) {
-        const siblings = this.findSiblings(item.children || [], id);
-        if (siblings) return siblings;
+      try {
+        const { data } = this.readonly ? { data: [] } : await api.getMenuItemTypes(this.resourceId, locale);
+        this.types[locale] = Object.values(data);
+      } catch (e) {
+        this.handleErrors(e);
       }
     },
 
@@ -269,42 +281,110 @@ export default {
         id: this.newItemId(),
         isNew: true,
         source_id: item.isNew ? item.source_id : item.id,
-        children: (item.children || []).map(child => this.cloneAsNew(child)),
+        movedFrom: null,
+        children: (item.children || []).filter(child => !isRemoved(child)).map(child => this.cloneAsNew(child)),
       };
     },
 
-    editMenu(item) {
-      this.update = true;
-      this.newItem = clone(item);
-      this.showAddModal = true;
-      this.setLinkType(item.class);
+    applyAttributes(item, { id, ...attributes }) {
+      Object.assign(item, attributes);
     },
 
-    removeMenu(item) {
-      this.itemToDelete = item;
+    moveItem({ id }) {
+      // Would be removed together with it
+      const parent = findAncestors(this.visibleItems, id).pop();
+      if (parent && parent.status === 'deleted') return this.refresh();
+
+      if (!moveItem(this.items, this.visibleItems, id, this.selectedLocale)) return;
+
+      this.addLocalesToAncestors(findItem(this.items, id));
+      this.markAsChanged();
+    },
+
+    // Sub-items are only displayed if their parent is too
+    async addLocalesToAncestors({ id, locales }) {
+      const ancestors = findAncestors(this.items, id).filter(({ locales: own }) => locales.some(l => !own.includes(l)));
+      if (!ancestors.length) return;
+
+      const original = ancestors.map(toRequest);
+
+      // Until their localized values are known
+      ancestors.forEach(item => {
+        const [display] = Object.values(item.display);
+        const missing = locales.filter(locale => !item.locales.includes(locale));
+
+        item.locales = [...item.locales, ...missing];
+        item.display = { ...item.display, ...Object.fromEntries(missing.map(locale => [locale, { ...display }])) };
+      });
+
+      const names = ancestors.map(item => getName(item, this.selectedLocale));
+      Nova.info(this.__('novaMenuBuilder.parentsAdded', { items: names.join(', ') }));
+
+      try {
+        const { data } = await api.prefill(original, locales);
+        ancestors.forEach((item, i) => this.applyAttributes(item, data[i]));
+        this.refresh();
+      } catch (e) {
+        this.handleErrors(e);
+      }
+    },
+
+    removeLocales(items, locales) {
+      if (!locales.length) return;
+
+      walk(items, item => {
+        item.locales = item.locales.filter(locale => !locales.includes(locale));
+      });
+    },
+
+    async editMenu({ id }) {
+      try {
+        const item = findItem(this.items, id);
+        const { data } = await api.resolve(toRequest(item), this.selectedLocale);
+
+        this.update = true;
+        this.newItem = { ...clone(item), ...data, originalLocales: [...item.locales], onlyThisLocale: false };
+        this.showAddModal = true;
+        this.setLinkType(item.class);
+      } catch (e) {
+        this.handleErrors(e);
+      }
+    },
+
+    removeMenu({ id }) {
+      this.itemToDelete = findItem(this.items, id);
       this.showDeleteModal = true;
     },
 
     confirmItemDelete() {
-      const siblings = this.findSiblings(this.menuItems, this.itemToDelete.id);
-      const [removed] = siblings.splice(
-        siblings.findIndex(item => item.id === this.itemToDelete.id),
-        1
-      );
+      const { id } = this.itemToDelete;
+      const siblings = findSiblings(this.items, id);
+      const index = siblings.findIndex(item => item.id === id);
 
-      const stageDelete = item => {
-        if (!item.isNew) this.staged[this.selectedLocale].deleted.push(item.id);
-        (item.children || []).forEach(stageDelete);
-      };
-      stageDelete(removed);
+      let isSaved = false;
+      walk([siblings[index]], item => (isSaved = isSaved || !item.isNew));
+
+      if (isSaved) siblings[index].isDeleted = true;
+      else siblings.splice(index, 1);
 
       this.markAsChanged();
       this.itemToDelete = null;
       this.showDeleteModal = false;
     },
 
+    restoreItem({ id }) {
+      const item = findItem(this.items, id);
+
+      restore(item, this.selectedLocale);
+      this.addLocalesToAncestors(item);
+      this.markAsChanged();
+    },
+
     resetNewItem() {
       this.itemErrors = {};
+
+      // Not all locales, as that would add the item to locales where the menu isn't used yet
+      const locales = new Set([...this.usedLocales, this.selectedLocale]);
 
       this.newItem = {
         name: null,
@@ -313,6 +393,7 @@ export default {
         enabled: true,
         nestable: true,
         menu_id: this.resourceId,
+        locales: Object.keys(this.field.locales).filter(locale => locales.has(locale)),
       };
 
       this.linkType = {};
@@ -321,23 +402,32 @@ export default {
     async confirmItem() {
       if (this.isMenuItemUpdating) return;
 
-      const { id, isNew } = this.newItem;
-      const state = this.staged[this.selectedLocale];
+      const { id, locales } = this.newItem;
 
       try {
         this.isMenuItemUpdating = true;
         this.itemErrors = {};
 
-        const { item, changes } = (await api.preview(isNew ? null : id, this.newItemData)).data;
+        const { data } = await api.preview(this.newItemData);
 
         if (id) {
-          const existing = this.findSiblings(state.items, id).find(item => item.id === id);
-          Object.assign(existing, item, { id, children: existing.children, changes });
+          const item = findItem(this.items, id);
+          const removed = item.locales.filter(locale => !locales.includes(locale));
+
+          this.applyAttributes(item, data);
+          this.removeLocales(item.children, removed);
+          this.addLocalesToAncestors(item);
         } else {
-          state.items.push({ ...item, id: this.newItemId(), isNew: true, children: [], classProp: [], changes });
+          this.items.push({
+            ...data,
+            id: this.newItemId(),
+            isNew: true,
+            children: [],
+            classProp: [],
+          });
         }
 
-        state.changed = true;
+        this.markAsChanged();
         this.closeModal();
       } catch (e) {
         this.handleErrors(e);
@@ -346,20 +436,37 @@ export default {
       }
     },
 
-    async copyItems({ menuId, locale }) {
-      const target = this.staged[this.selectedLocale];
-      if (!target) return;
+    // Adds the items of another locale to the selected one
+    async prefillLocale(from) {
+      const locale = this.selectedLocale;
+      const items = [];
+
+      walkRemaining(this.items, item => {
+        if (item.locales.includes(from) && !item.locales.includes(locale)) items.push(item);
+      });
 
       try {
-        // Prefer the staged items, so that the copy matches what's displayed
-        const isThisMenu = String(menuId) === String(this.resourceId);
-        const items =
-          isThisMenu && this.staged[locale]
-            ? this.staged[locale].items
-            : this.setMenuItemProperties(Object.values((await api.getItems(menuId, locale)).data));
+        const { data } = await api.prefill(items.map(toRequest), [locale], from);
 
-        target.items.push(...items.map(item => this.cloneAsNew(item)));
-        target.changed = true;
+        items.forEach((item, i) => this.applyAttributes(item, data[i]));
+        this.markAsChanged();
+
+        Nova.info(
+          this.__('novaMenuBuilder.localePrefilled', { count: items.length, locale: this.field.locales[locale] })
+        );
+      } catch (e) {
+        this.handleErrors(e);
+      }
+    },
+
+    async copyItems(menuId) {
+      if (!this.items) return;
+
+      try {
+        const items = markAsSaved(this.setMenuItemProperties((await api.getItems(menuId)).data));
+
+        this.items.push(...items.map(item => this.cloneAsNew(item)));
+        this.markAsChanged();
       } catch (e) {
         this.handleErrors(e);
       }
@@ -377,11 +484,11 @@ export default {
       }
     },
 
-    duplicateMenuItem(item) {
-      const siblings = this.findSiblings(this.menuItems, item.id);
-      const index = siblings.findIndex(sibling => sibling.id === item.id);
+    duplicateMenuItem({ id }) {
+      const siblings = findSiblings(this.items, id);
+      const index = siblings.findIndex(sibling => sibling.id === id);
 
-      siblings.splice(index + 1, 0, this.cloneAsNew(item));
+      siblings.splice(index + 1, 0, this.cloneAsNew(siblings[index]));
       this.markAsChanged();
     },
 
@@ -461,6 +568,28 @@ div:not(.menu-editor-box):has(> div > #menu-builder-field:only-child),
     width: 100%;
     padding: 0 6px;
     height: 34px;
+
+    // Changes that haven't been saved yet
+    &.is-new {
+      border-color: rgba(var(--colors-green-500));
+    }
+
+    &.is-edited {
+      border-color: rgba(var(--colors-yellow-500));
+    }
+
+    &.is-deleted {
+      border-color: rgba(var(--colors-red-500));
+
+      .item-data,
+      .menu-item-locales {
+        opacity: 0.5;
+      }
+
+      .item-data > div {
+        text-decoration: line-through;
+      }
+    }
   }
 
   .nestable-item.is-dragging .nestable-list {

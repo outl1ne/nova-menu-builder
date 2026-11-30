@@ -64,8 +64,8 @@ class MenuResource extends Resource
             Select::make(__('novaMenuBuilder.menuResourceSingularLabel'), 'slug')
                 ->options($menuOptions)
                 ->onlyOnForms()
-                ->creationRules('required', 'max:255', "unique_menu:$menusTableName,slug,NULL,id")
-                ->updateRules('required', 'max:255', "unique_menu:$menusTableName,slug,{{resourceId}},id"),
+                ->hideWhenUpdating()
+                ->creationRules('required', 'max:255', "unique_menu:$menusTableName,slug,NULL,id"),
 
             Text::make(__('novaMenuBuilder.menuResourceSingularLabel'), 'slug', function ($key) {
                 $menu = MenuBuilder::getMenus()[$key] ?? null;
@@ -73,7 +73,7 @@ class MenuResource extends Resource
                 return "<span class='whitespace-no-wrap'><b>{$menu['name']}</b> <i>({$key})</i></span>";
             })
                 ->hideWhenCreating()
-                ->hideWhenUpdating()
+                ->readonly() // Can't be changed, as the available menu item types depend on it
                 ->asHtml(),
 
             Panel::make(__('novaMenuBuilder.menuItemsPanelName'), [
@@ -91,6 +91,9 @@ class MenuResource extends Resource
     public function updateFields(NovaRequest $request): FieldCollection
     {
         $fields = parent::updateFields($request);
+
+        // Displayed as text instead of a disabled input
+        $fields->where('attribute', 'slug')->each(fn ($field) => $field->component = 'menu-builder-text-field');
 
         if ($this->hasMenuBuilder($fields)) {
             $fields->each(fn ($field) => $field->stacked()->fullWidth());

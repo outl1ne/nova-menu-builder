@@ -20,6 +20,7 @@ This [Laravel Nova](https://nova.laravel.com/) package allows you to create and 
   - Ability to add custom fields
   - Use `menubuilder:type` command to easily create new types
 - Fully localizable
+  - Items can be shared between locales and customised in some of them
 
 ## Screenshots
 
@@ -139,6 +140,20 @@ return [
 ];
 ```
 
+### Items in multiple locales
+
+A menu item can be in any number of locales. Its position and type are always shared, names and states (enabled or disabled) are always kept per locale.
+
+All other values (including custom fields) are shared, until they're customised in a locale by choosing "Only change ..." when editing the item. A customised value no longer follows the shared one, until it's set to the same value again.
+
+Sub-items can only be in the locales of their parent. Adding a sub-item to a locale also adds its parents.
+
+```php
+$item->locales; // ['en', 'et']
+$item->name; // The shared name
+$item->forLocale('et')->name; // The name in Estonian
+```
+
 ### Custom menu item types
 
 Menu builder allows you create custom menu item types with custom fields.
@@ -242,6 +257,17 @@ public static function getEnabledValue($value, ?array $data, $locale)
 public static function getValue($value, ?array $data, $locale)
 {
     return $value;
+}
+
+/**
+ * Called when an item is added to a locale, ie to set its translated name.
+ *
+ * The changes are only applied to the given locale. The item must not be saved.
+ */
+public static function localizeItem($item, string $locale): void
+{
+    // Example usecase
+    // $item->name = Page::find($item->value)->getTranslation('name', $locale);
 }
 
 /**
