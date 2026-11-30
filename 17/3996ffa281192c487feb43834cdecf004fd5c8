@@ -1,0 +1,14 @@
+dist/js/entry.js
+  h_525cf90f714c49 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "173996ffa281192c487feb43834cdecf004fd5c8",
+  "prompts": {},
+  "humans": {
+    "h_525cf90f714c49": {
+      "author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
