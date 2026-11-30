@@ -1,0 +1,19 @@
+src/Http/Controllers/MenuController.php
+  s_620805b75c2af9::t_6292699ae5f838 136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c30c50bb231caa4423df5f7bc313e56d17ccb781",
+  "prompts": {},
+  "sessions": {
+    "s_620805b75c2af9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8fceb75f-ef25-4f53-a752-e43f020c2740",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
