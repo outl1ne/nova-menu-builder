@@ -133,7 +133,7 @@ class MenuController extends Controller
     {
         $menu = MenuBuilder::getMenuClass()::find($menuId);
         if ($menu === null) return response()->json(['error' => 'menu_not_found'], 404);
-        $locale = $request->get('locale');
+        $locale = $request->input('locale');
         if ($locale === null) return response()->json(['error' => 'locale_required'], 400);
 
         $menuItemTypes = [];
