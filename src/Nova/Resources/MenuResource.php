@@ -1,6 +1,6 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Nova\Resources;
+namespace Versioon\MenuBuilder\Nova\Resources;
 
 use Laravel\Nova\Panel;
 use Laravel\Nova\Resource;
@@ -9,12 +9,12 @@ use Laravel\Nova\Fields\Text;
 use Laravel\Nova\Fields\Select;
 use Laravel\Nova\Fields\FieldCollection;
 use Laravel\Nova\Http\Requests\NovaRequest;
-use Outl1ne\MenuBuilder\MenuBuilder;
-use Outl1ne\MenuBuilder\Nova\Fields\MenuBuilderField;
+use Versioon\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\Nova\Fields\MenuBuilderField;
 
 class MenuResource extends Resource
 {
-    public static $model = \Outl1ne\MenuBuilder\Models\Menu::class;
+    public static $model = \Versioon\MenuBuilder\Models\Menu::class;
     public static $search = ['name', 'slug'];
     public static $displayInNavigation = false;
 

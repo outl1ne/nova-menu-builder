@@ -1,6 +1,6 @@
 <?php
 
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\MenuBuilder;
 use Illuminate\Support\Facades\Route;
 
 /*

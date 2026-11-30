@@ -1,7 +1,7 @@
 # Nova Menu Builder
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/outl1ne/nova-menu-builder.svg?style=flat-square)](https://packagist.org/packages/outl1ne/nova-menu-builder)
-[![Total Downloads](https://img.shields.io/packagist/dt/outl1ne/nova-menu-builder.svg?style=flat-square)](https://packagist.org/packages/outl1ne/nova-menu-builder)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/versioon/nova-menu-builder.svg?style=flat-square)](https://packagist.org/packages/versioon/nova-menu-builder)
+[![Total Downloads](https://img.shields.io/packagist/dt/versioon/nova-menu-builder.svg?style=flat-square)](https://packagist.org/packages/versioon/nova-menu-builder)
 
 This [Laravel Nova](https://nova.laravel.com/) package allows you to create and manage menus and menu items.
 
@@ -36,7 +36,7 @@ Install the package in a Laravel Nova project via Composer, edit the configurati
 
 ```bash
 # Install the package
-composer require outl1ne/nova-menu-builder
+composer require versioon/nova-menu-builder
 
 # Publish the configuration file and edit it to your preference
 # NB! If you want custom table names, configure them before running the migrations.
@@ -52,7 +52,7 @@ public function tools()
 {
     return [
         // ...
-        \Outl1ne\MenuBuilder\MenuBuilder::make(),
+        \Versioon\MenuBuilder\MenuBuilder::make(),
 
         // Optional customization
         ->title('Menus') // Define a new name for sidebar
@@ -158,7 +158,7 @@ $item->forLocale('et')->name; // The name in Estonian
 
 Menu builder allows you create custom menu item types with custom fields.
 
-Create a class that extends the `Outl1ne\MenuBuilder\MenuItemTypes\BaseMenuItemType` class and register it in the config file.
+Create a class that extends the `Versioon\MenuBuilder\MenuItemTypes\BaseMenuItemType` class and register it in the config file.
 
 ```php
 // in config/nova-menu.php

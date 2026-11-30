@@ -1,6 +1,6 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\MenuItemTypes;
+namespace Versioon\MenuBuilder\MenuItemTypes;
 
 abstract class BaseMenuItemType
 {
@@ -98,7 +98,7 @@ abstract class BaseMenuItemType
      * If the value or data is changed, the locale has separate content.
      * The item must not be saved.
      *
-     * @param \Outl1ne\MenuBuilder\Models\MenuItem $item
+     * @param \Versioon\MenuBuilder\Models\MenuItem $item
      * @param string $locale
      */
     public static function localizeItem($item, string $locale): void

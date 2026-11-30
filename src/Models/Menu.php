@@ -1,9 +1,9 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Models;
+namespace Versioon\MenuBuilder\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\MenuBuilder;
 
 class Menu extends Model
 {

@@ -1,13 +1,13 @@
 <?php
 
-namespace Outl1ne\MenuBuilder;
+namespace Versioon\MenuBuilder;
 
 use Laravel\Nova\Nova;
 use Laravel\Nova\Tool;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Laravel\Nova\Menu\MenuSection;
-use Outl1ne\MenuBuilder\Traits\Menuable;
+use Versioon\MenuBuilder\Traits\Menuable;
 
 class MenuBuilder extends Tool
 {
@@ -30,7 +30,7 @@ class MenuBuilder extends Tool
             return null;
         }
 
-        // Outl1ne\MenuBuilder\MenuBuilder::getMenuResource()::authorizedToViewAny(request())
+        // Versioon\MenuBuilder\MenuBuilder::getMenuResource()::authorizedToViewAny(request())
         return MenuSection::make($this->title ?: __('novaMenuBuilder.sidebarTitle'))
             ->path('/menus')
             ->icon($this->icon);
@@ -97,12 +97,12 @@ class MenuBuilder extends Tool
     // In-package helpers
     public static function getMenuController()
     {
-        return config('nova-menu.controller', \Outl1ne\MenuBuilder\Http\Controllers\MenuController::class);
+        return config('nova-menu.controller', \Versioon\MenuBuilder\Http\Controllers\MenuController::class);
     }
 
     public static function getMenuResource()
     {
-        return config('nova-menu.resource', \Outl1ne\MenuBuilder\Nova\Resources\MenuResource::class);
+        return config('nova-menu.resource', \Versioon\MenuBuilder\Nova\Resources\MenuResource::class);
     }
 
     public static function getMenusTableName()
@@ -117,12 +117,12 @@ class MenuBuilder extends Tool
 
     public static function getMenuClass()
     {
-        return config('nova-menu.menu_model', \Outl1ne\MenuBuilder\Models\Menu::class);
+        return config('nova-menu.menu_model', \Versioon\MenuBuilder\Models\Menu::class);
     }
 
     public static function getMenuItemClass()
     {
-        return config('nova-menu.menu_item_model', \Outl1ne\MenuBuilder\Models\MenuItem::class);
+        return config('nova-menu.menu_item_model', \Versioon\MenuBuilder\Models\MenuItem::class);
     }
 
     public static function getMenuItemTypes()
@@ -135,7 +135,10 @@ class MenuBuilder extends Tool
      */
     public static function getMenuItemTypesOf($menu): array
     {
-        return array_merge(static::getMenuItemTypes(), static::getMenus()[$menu?->slug]['menu_item_types'] ?? []);
+        $types = array_merge(static::getMenuItemTypes(), static::getMenus()[$menu?->slug]['menu_item_types'] ?? []);
+
+        // Types are compared by name, so the old Outl1ne\MenuBuilder\... aliases are replaced with the actual classes
+        return array_map(fn ($type) => class_exists($type) ? (new \ReflectionClass($type))->getName() : $type, $types);
     }
 
     public static function getMenus()

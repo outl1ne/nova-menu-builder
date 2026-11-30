@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** The package is now `versioon/nova-menu-builder` and its namespace is `Versioon\MenuBuilder`. The old `Outl1ne\MenuBuilder` names are deprecated aliases until 10.0, see [UPGRADING](UPGRADING.md)
 - **Breaking:** The `locale` column of menu items was replaced with `locales` and `translations`, see [UPGRADING](UPGRADING.md)
 - **Breaking:** Removed the routes that create, update, delete, duplicate, reorder and copy menu items
 - The type (slug) of a menu can no longer be changed after it's created

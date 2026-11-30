@@ -1,11 +1,11 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Http\Requests;
+namespace Versioon\MenuBuilder\Http\Requests;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\MenuBuilder;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Foundation\Http\FormRequest;
 

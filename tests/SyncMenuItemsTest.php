@@ -1,18 +1,18 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Tests;
+namespace Versioon\MenuBuilder\Tests;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Outl1ne\MenuBuilder\Models\Menu;
+use Versioon\MenuBuilder\Models\Menu;
 use Illuminate\Support\Facades\Schema;
-use Outl1ne\MenuBuilder\Models\MenuItem;
+use Versioon\MenuBuilder\Models\MenuItem;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Validation\ValidationException;
-use Outl1ne\MenuBuilder\Nova\Fields\MenuBuilderField;
-use Outl1ne\MenuBuilder\Nova\Resources\MenuResource;
-use Outl1ne\MenuBuilder\MenuItemTypes\MenuItemTextType;
-use Outl1ne\MenuBuilder\MenuItemTypes\MenuItemStaticURLType;
+use Versioon\MenuBuilder\Nova\Fields\MenuBuilderField;
+use Versioon\MenuBuilder\Nova\Resources\MenuResource;
+use Versioon\MenuBuilder\MenuItemTypes\MenuItemTextType;
+use Versioon\MenuBuilder\MenuItemTypes\MenuItemStaticURLType;
 
 class SyncMenuItemsTest extends TestCase
 {

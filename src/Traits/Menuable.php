@@ -1,6 +1,6 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Traits;
+namespace Versioon\MenuBuilder\Traits;
 
 trait Menuable
 {

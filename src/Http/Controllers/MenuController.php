@@ -1,14 +1,14 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Http\Controllers;
+namespace Versioon\MenuBuilder\Http\Controllers;
 
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Routing\Controller;
-use Outl1ne\MenuBuilder\MenuBuilder;
-use Outl1ne\MenuBuilder\Models\MenuItem;
-use Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest;
+use Versioon\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\Models\MenuItem;
+use Versioon\MenuBuilder\Http\Requests\MenuItemFormRequest;
 
 class MenuController extends Controller
 {
@@ -77,7 +77,7 @@ class MenuController extends Controller
     /**
      * Validates a new or changed MenuItem and returns what it would look like, without saving it.
      *
-     * @param Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest $request
+     * @param Versioon\MenuBuilder\Http\Requests\MenuItemFormRequest $request
      * @return Illuminate\Http\Response
      */
     public function previewMenuItem(MenuItemFormRequest $request)
