@@ -9,14 +9,19 @@ use Outl1ne\MenuBuilder\MenuBuilder;
 class MenuItem extends Model
 {
     /**
-     * Attributes that can differ between locales. All others (ie position and type) are shared.
+     * Attributes that can differ between locales. All others (ie position, type and state) are shared.
      */
-    const TRANSLATABLE = ['name', 'value', 'target', 'enabled', 'data'];
+    const TRANSLATABLE = ['name', ...self::CONTENT];
+
+    /**
+     * Attributes that are either all shared or all separate in a locale.
+     */
+    const CONTENT = ['value', 'data'];
 
     /**
      * Attributes that can be changed in the menu builder.
      */
-    const STAGED = [...self::TRANSLATABLE, 'class', 'nestable', 'locales', 'translations'];
+    const STAGED = [...self::TRANSLATABLE, 'class', 'target', 'enabled', 'nestable', 'locales', 'translations'];
 
     protected $fillable = ['menu_id', 'name', 'value', 'class', 'target', 'parent_id', 'order', 'enabled', 'data', 'locales', 'translations'];
 
@@ -84,78 +89,88 @@ class MenuItem extends Model
         $item = clone $this;
         $item->locale = $locale;
 
-        foreach ($this->translations[$locale] ?? [] as $key => $value) {
-            $item->{$key} = $key === 'data' ? array_merge((array) $item->data, $value) : $value;
+        $own = Arr::only($this->translations[$locale] ?? [], self::TRANSLATABLE);
+
+        foreach ($own as $key => $value) {
+            // Separate content always includes the value. Without it, only some of the data differs from the shared one.
+            $isPartial = $key === 'data' && !array_key_exists('value', $own);
+            $item->{$key} = $isPartial ? array_merge((array) $item->data, (array) $value) : $value;
         }
 
         return $item;
     }
 
     /**
+     * Whether the locale has separate content, instead of the one that's shared between locales.
+     */
+    public function hasOwnContent(string $locale): bool
+    {
+        return (bool) Arr::only($this->translations[$locale] ?? [], self::CONTENT);
+    }
+
+    /**
      * Sets the values that were entered for one locale.
      *
-     * Names and states are always kept per locale. Other values are shared, unless the locale already has
-     * its own one or the change should only apply to it. Values that are the same as the shared one are not kept.
+     * Names are always kept per locale. The content is shared with all locales that don't have their own,
+     * or only set for this one. Separate content that's no longer wanted is removed.
      */
-    public function fillForLocale(array $values, string $locale, bool $onlyThisLocale = false)
+    public function fillForLocale(array $values, string $locale, bool $ownContent = false)
     {
-        if (array_key_exists('nestable', $values)) $this->nestable = $values['nestable'];
+        foreach (['target', 'enabled', 'nestable'] as $key) {
+            if (array_key_exists($key, $values)) $this->{$key} = $values[$key];
+        }
 
         if (array_key_exists('class', $values) && $values['class'] !== $this->class) {
-            // Values of another type don't apply to the new one
+            // Content of another type doesn't apply to the new one
             $this->class = $values['class'];
             $this->value = null;
             $this->data = [];
-            $this->translations = array_map(fn ($own) => Arr::except($own, ['value', 'data']), $this->translations ?? []);
+            $this->translations = array_map(fn ($own) => Arr::except($own, self::CONTENT), $this->translations ?? []);
         }
 
         $translations = $this->translations ?? [];
         $own = $translations[$locale] ?? [];
         $isOnlyLocale = count($this->locales ?? []) < 2;
 
-        $apply = function (array $values, array $shared, array $own, array $alwaysOwn = []) use ($isOnlyLocale, $onlyThisLocale) {
-            foreach ($values as $key => $value) {
-                $hasOwn = array_key_exists($key, $own);
-                if ($this->isSameValue($hasOwn ? $own[$key] : $shared[$key] ?? null, $value)) continue;
+        if (array_key_exists('name', $values)) {
+            unset($own['name']);
 
-                $keepOwn = $hasOwn || $onlyThisLocale || in_array($key, $alwaysOwn, true);
-                if ($keepOwn && !$isOnlyLocale) $own[$key] = $value;
-                else $shared[$key] = $value;
+            if ($isOnlyLocale) $this->name = $values['name'];
+            elseif (!$this->isSameValue($this->attributes['name'] ?? null, $values['name'])) $own['name'] = $values['name'];
+        }
 
-                if ($isOnlyLocale || $this->isSameValue($own[$key] ?? null, $shared[$key] ?? null)) unset($own[$key]);
+        if ($content = Arr::only($values, self::CONTENT)) {
+            $ownContent = $ownContent && !$isOnlyLocale;
+            $current = $ownContent ? $own : ['value' => $this->attributes['value'] ?? null, 'data' => $this->data];
+
+            if (array_key_exists('data', $content)) {
+                $content['data'] = $this->keepUnchanged((array) ($current['data'] ?? []), (array) $content['data']);
             }
 
-            return [$shared, $own];
-        };
+            if (array_key_exists('value', $content) && $this->isSameValue($current['value'] ?? null, $content['value'])) {
+                $content['value'] = $current['value'] ?? null;
+            }
 
-        if (array_key_exists('data', $values)) {
-            $data = (array) $values['data'];
-            $shared = (array) $this->data;
-
-            // Values that were not sent again (ie of a removed field) are discarded
-            if (!$onlyThisLocale) $shared = array_intersect_key($shared, $data);
-
-            // ponytail: custom fields are compared by their top level key, so all fields of a panel are customised together
-            [$this->data, $ownData] = $apply($data, $shared, $own['data'] ?? []);
-
-            unset($own['data']);
-            if ($ownData) $own['data'] = $ownData;
+            $own = $ownContent ? array_merge($own, $content) : Arr::except($own, self::CONTENT);
+            if (!$ownContent) foreach ($content as $key => $value) $this->{$key} = $value;
         }
-
-        $attributes = Arr::only($values, ['name', 'value', 'target', 'enabled']);
-        $shared = Arr::only($this->attributes, array_keys($attributes));
-
-        foreach (['attributes', 'shared'] as $array) {
-            if (array_key_exists('enabled', $$array)) $$array['enabled'] = (bool) $$array['enabled'];
-        }
-
-        [$shared, $own] = $apply($attributes, $shared, $own, ['name', 'enabled']);
-        foreach ($shared as $key => $value) $this->{$key} = $value;
 
         $translations[$locale] = $own;
         $this->translations = array_filter($translations);
 
         return $this;
+    }
+
+    /**
+     * Returns the new values, but keeps the current ones where forms can't tell them apart (ie empty and missing ones).
+     */
+    protected function keepUnchanged(array $current, array $values): array
+    {
+        foreach ($values as $key => $value) {
+            if (!$this->isSameValue($current[$key] ?? null, $value)) $current[$key] = $value;
+        }
+
+        return array_intersect_key($current, $values);
     }
 
     protected function isSameValue($a, $b): bool
@@ -193,10 +208,12 @@ class MenuItem extends Model
 
         if ($this->class && method_exists($this->class, 'localizeItem')) {
             $item = $this->withValuesOf($locale);
+            $content = $item->only(self::CONTENT);
             $this->class::localizeItem($item, $locale);
 
-            $values = Arr::only($item->getAttributes(), ['name', 'value', 'target', 'enabled']);
-            $this->fillForLocale($values + ['data' => (array) $item->data], $locale, true);
+            $values = Arr::only($item->getAttributes(), ['name', 'value']);
+            $isLocalized = !$this->isSameValue($content, $item->only(self::CONTENT));
+            $this->fillForLocale($values + ['data' => (array) $item->data], $locale, $isLocalized || $this->hasOwnContent($locale));
         }
 
         return $this;

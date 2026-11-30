@@ -69,6 +69,7 @@
         @confirmItemCreate="confirmItem"
         @onLinkModelUpdate="updateLinkModel"
         @onLinkTypeUpdate="updateLinkType"
+        @setOwnContent="setOwnContent"
         @updateItem="confirmItem"
       />
 
@@ -90,7 +91,7 @@ import {
   findItem,
   findSiblings,
   getAttributes,
-  getName,
+  hasOwnContent,
   isRemoved,
   markAsSaved,
   moveItem,
@@ -98,7 +99,7 @@ import {
   restore,
   serialize,
   walk,
-  walkRemaining,
+  walkVisible,
 } from '../tree';
 import { FormField, HandlesValidationErrors } from 'laravel-nova';
 import MenuBuilderHeader from './core/MenuBuilderHeader';
@@ -183,24 +184,19 @@ export default {
       return this.types[this.selectedLocale] || [];
     },
 
-    // Locales that the menu has items in
+    // Locales that the menu has items in. Sub-items are only displayed if their parents are too.
     usedLocales() {
-      const used = new Set();
-      walk(this.items || [], item => item.locales.forEach(locale => used.add(locale)));
+      const used = new Set((this.items || []).flatMap(item => item.locales));
       return Object.keys(this.field.locales).filter(locale => used.has(locale));
     },
 
     // Locales that have items, which the selected locale doesn't have
     prefillLocales() {
-      const missing = new Set();
-      walkRemaining(this.items || [], item => {
-        if (!item.locales.includes(this.selectedLocale)) item.locales.forEach(locale => missing.add(locale));
-      });
-      return this.usedLocales.filter(locale => missing.has(locale));
+      return this.usedLocales.filter(locale => this.getMissingItems(locale).length);
     },
 
     newItemData() {
-      const { id, children, fields, display, saved, data, translations, onlyThisLocale, ...newItem } = this.newItem;
+      const { id, children, fields, display, saved, data, translations, ownContent, ...newItem } = this.newItem;
 
       return {
         ...newItem,
@@ -208,7 +204,7 @@ export default {
         locale: this.selectedLocale,
         class: this.linkType.class || '',
         menu_id: this.resourceId,
-        only_this_locale: !!onlyThisLocale,
+        own_content: !!ownContent,
       };
     },
   },
@@ -297,53 +293,23 @@ export default {
 
       if (!moveItem(this.items, this.visibleItems, id, this.selectedLocale)) return;
 
-      this.addLocalesToAncestors(findItem(this.items, id));
       this.markAsChanged();
-    },
-
-    // Sub-items are only displayed if their parent is too
-    async addLocalesToAncestors({ id, locales }) {
-      const ancestors = findAncestors(this.items, id).filter(({ locales: own }) => locales.some(l => !own.includes(l)));
-      if (!ancestors.length) return;
-
-      const original = ancestors.map(toRequest);
-
-      // Until their localized values are known
-      ancestors.forEach(item => {
-        const [display] = Object.values(item.display);
-        const missing = locales.filter(locale => !item.locales.includes(locale));
-
-        item.locales = [...item.locales, ...missing];
-        item.display = { ...item.display, ...Object.fromEntries(missing.map(locale => [locale, { ...display }])) };
-      });
-
-      const names = ancestors.map(item => getName(item, this.selectedLocale));
-      Nova.info(this.__('novaMenuBuilder.parentsAdded', { items: names.join(', ') }));
-
-      try {
-        const { data } = await api.prefill(original, locales);
-        ancestors.forEach((item, i) => this.applyAttributes(item, data[i]));
-        this.refresh();
-      } catch (e) {
-        this.handleErrors(e);
-      }
-    },
-
-    removeLocales(items, locales) {
-      if (!locales.length) return;
-
-      walk(items, item => {
-        item.locales = item.locales.filter(locale => !locales.includes(locale));
-      });
     },
 
     async editMenu({ id }) {
       try {
         const item = findItem(this.items, id);
+        const parent = findAncestors(this.visibleItems, id).pop();
         const { data } = await api.resolve(toRequest(item), this.selectedLocale);
 
         this.update = true;
-        this.newItem = { ...clone(item), ...data, originalLocales: [...item.locales], onlyThisLocale: false };
+        this.newItem = {
+          ...clone(item),
+          ...data,
+          originalLocales: [...item.locales],
+          parentLocales: parent && [...parent.visibleLocales],
+          ownContent: hasOwnContent(item, this.selectedLocale),
+        };
         this.showAddModal = true;
         this.setLinkType(item.class);
       } catch (e) {
@@ -373,10 +339,7 @@ export default {
     },
 
     restoreItem({ id }) {
-      const item = findItem(this.items, id);
-
-      restore(item, this.selectedLocale);
-      this.addLocalesToAncestors(item);
+      restore(findItem(this.items, id), this.selectedLocale);
       this.markAsChanged();
     },
 
@@ -402,7 +365,7 @@ export default {
     async confirmItem() {
       if (this.isMenuItemUpdating) return;
 
-      const { id, locales } = this.newItem;
+      const { id } = this.newItem;
 
       try {
         this.isMenuItemUpdating = true;
@@ -411,12 +374,7 @@ export default {
         const { data } = await api.preview(this.newItemData);
 
         if (id) {
-          const item = findItem(this.items, id);
-          const removed = item.locales.filter(locale => !locales.includes(locale));
-
-          this.applyAttributes(item, data);
-          this.removeLocales(item.children, removed);
-          this.addLocalesToAncestors(item);
+          this.applyAttributes(findItem(this.items, id), data);
         } else {
           this.items.push({
             ...data,
@@ -436,14 +394,21 @@ export default {
       }
     },
 
+    // Returns the items of another locale, which the selected locale doesn't have
+    getMissingItems(from) {
+      const items = [];
+
+      walkVisible(this.items || [], from, item => {
+        if (!item.locales.includes(this.selectedLocale)) items.push(item);
+      });
+
+      return items;
+    },
+
     // Adds the items of another locale to the selected one
     async prefillLocale(from) {
       const locale = this.selectedLocale;
-      const items = [];
-
-      walkRemaining(this.items, item => {
-        if (item.locales.includes(from) && !item.locales.includes(locale)) items.push(item);
-      });
+      const items = this.getMissingItems(from);
 
       try {
         const { data } = await api.prefill(items.map(toRequest), [locale], from);
@@ -500,6 +465,42 @@ export default {
       this.setLinkType(linkType);
       this.newItem.value = '';
       this.newItem.data = {};
+
+      // The type is shared between locales, so they can't have separate content of another one
+      if (this.update && linkType === this.newItem.class) {
+        this.loadContent(hasOwnContent(this.newItem, this.selectedLocale));
+      } else {
+        this.newItem.ownContent = false;
+      }
+    },
+
+    setOwnContent(ownContent) {
+      // Starts with a copy of the shared content, including changes that were already made
+      if (ownContent && !hasOwnContent(this.newItem, this.selectedLocale)) this.newItem.ownContent = true;
+      else this.loadContent(ownContent);
+    },
+
+    // Replaces what's in the form, so that the content of one locale doesn't end up in the others or vice versa
+    async loadContent(ownContent) {
+      const newItem = this.newItem;
+      newItem.ownContent = ownContent;
+
+      try {
+        this.isMenuItemUpdating = true;
+
+        const item = toRequest(findItem(this.items, newItem.id));
+        const { value, data, fields } = (await api.resolve(item, this.selectedLocale, !ownContent)).data;
+
+        // Unless the type has been changed in the meantime
+        if (this.linkType.class !== newItem.class) return;
+
+        Object.assign(newItem, { value, data, fields, contentVersion: (newItem.contentVersion || 0) + 1 });
+      } catch (e) {
+        this.handleErrors(e);
+        if (this.newItem === newItem) this.closeModal();
+      } finally {
+        this.isMenuItemUpdating = false;
+      }
     },
 
     setLinkType(linkType) {

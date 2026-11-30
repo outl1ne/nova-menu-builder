@@ -111,11 +111,6 @@ class MenuBuilderField extends Field
 
             if ($changes) $this->fillItem($menuItem, $changes, $menu, $isNew);
 
-            // Sub-items would otherwise be in a locale without their parent
-            if ($parent && array_diff($menuItem->locales ?? [], $parent->locales ?? [])) {
-                $this->failWith(__('novaMenuBuilder.menuChanged'));
-            }
-
             // Save one by one to trigger observer(s)
             $menuItem->menu_id = $menu->id;
             $menuItem->parent_id = $parent?->id;

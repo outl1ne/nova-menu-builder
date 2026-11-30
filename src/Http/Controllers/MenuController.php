@@ -53,7 +53,7 @@ class MenuController extends Controller
     }
 
     /**
-     * Returns the values and fields of a (staged) menu item in one locale.
+     * Returns the values and fields of a (staged) menu item in one locale, optionally with the shared content.
      *
      * @param Illuminate\Http\Request $request
      * @return Illuminate\Http\Response
@@ -62,7 +62,9 @@ class MenuController extends Controller
     {
         $data = $request->validate(['item' => 'required|array', 'locale' => 'required|string']);
 
-        $item = $this->makeItem($data['item'])->forLocale($data['locale']);
+        $item = $this->makeItem($data['item']);
+        if ($request->boolean('shared')) $item->translations = array_map(fn ($own) => Arr::except($own, MenuItem::CONTENT), $item->translations ?? []);
+        $item = $item->forLocale($data['locale']);
 
         return response()->json([
             ...Arr::only($item->getAttributes(), ['name', 'class', 'value', 'target']),
@@ -92,7 +94,7 @@ class MenuController extends Controller
         $item->fillForLocale(
             Arr::only($values, ['name', 'enabled', 'nestable', 'target', 'class', 'value']) + ['data' => $input->data],
             $locale,
-            $request->boolean('only_this_locale')
+            $request->boolean('own_content')
         );
         $item->setLocales($request->input('locales'));
 
@@ -201,7 +203,6 @@ class MenuController extends Controller
                 'name' => $localized->name,
                 'displayValue' => $localized->displayValue,
                 'enabled' => (bool) $localized->enabled,
-                'isCustomised' => (bool) Arr::except($item->translations[$locale] ?? [], ['name', 'enabled']),
             ];
         }
 

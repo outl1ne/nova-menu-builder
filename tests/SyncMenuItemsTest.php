@@ -88,7 +88,7 @@ class SyncMenuItemsTest extends TestCase
         $this->assertSame([], $this->tree('fr'));
     }
 
-    public function test_sub_items_must_be_in_the_locales_of_their_parent()
+    public function test_sub_items_keep_locales_that_their_parent_is_not_in()
     {
         $parent = $this->createItem('Parent', ['locales' => ['en']]);
         $child = $this->createItem('Child', ['locales' => ['en', 'de']]);
@@ -96,9 +96,12 @@ class SyncMenuItemsTest extends TestCase
             ['id' => $parent->id, 'changes' => $changes, 'children' => [['id' => $child->id, 'children' => []]]],
         ];
 
-        $this->assertSyncFails($tree());
-        $this->assertNull($child->fresh()->parent_id);
+        $this->sync($tree());
+        $this->assertSame([$parent->id, ['en', 'de']], [$child->fresh()->parent_id, $child->fresh()->locales]);
+        $this->assertSame([['Parent', [['Child', []]]]], $this->tree('en'));
+        $this->assertSame([], $this->tree('de'));
 
+        // Displayed, once the parent is added
         $this->sync($tree($this->changes('Parent', ['locales' => ['en', 'de']])));
         $this->assertSame([['Parent', [['Child', []]]]], $this->tree('de'));
     }
@@ -197,7 +200,7 @@ class SyncMenuItemsTest extends TestCase
         $this->assertSame('/', $item->fresh()->value);
     }
 
-    public function test_changes_apply_to_locales_that_have_not_been_customised()
+    public function test_content_is_shared_unless_a_locale_has_its_own()
     {
         $item = $this->createItem('Home', ['value' => '/', 'data' => ['q' => 'a', 'icon' => 'x'], 'locales' => ['en', 'de', 'fr']]);
         $values = fn ($changes = []) => $changes + [
@@ -207,33 +210,51 @@ class SyncMenuItemsTest extends TestCase
         // Nothing changed
         $this->assertSame([], $item->fillForLocale($values(), 'de')->translations);
 
-        // Only one locale
-        $item->fillForLocale($values(['data' => ['q' => 'b', 'icon' => 'x']]), 'de', true);
-        $this->assertSame(['de' => ['data' => ['q' => 'b']]], $item->translations);
+        // Separated, even though it's still the same
+        $item->fillForLocale($values(), 'de', true);
+        $this->assertSame([false, true, false], array_map(fn ($locale) => $item->hasOwnContent($locale), ['en', 'de', 'fr']));
+        $this->assertSame(['/', '_self', ['q' => 'a', 'icon' => 'x']], $this->valuesIn($item, 'de'));
 
-        // Others follow, except for the customised value
-        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'icon' => 'y']]), 'en');
-        $this->assertSame(['/home', '_blank', ['q' => 'c', 'icon' => 'y']], $this->valuesIn($item, 'fr'));
-        $this->assertSame(['/home', '_blank', ['q' => 'b', 'icon' => 'y']], $this->valuesIn($item, 'de'));
+        // Changes of the others no longer apply to it, including new and removed custom fields
+        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'new' => 'y']]), 'en');
+        $this->assertSame(['/home', '_blank', ['q' => 'c', 'new' => 'y']], $this->valuesIn($item, 'fr'));
+        $this->assertSame(['/', '_blank', ['q' => 'a', 'icon' => 'x']], $this->valuesIn($item, 'de'));
 
-        // The customised value stays customised
-        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'd', 'icon' => 'y']]), 'de');
-        $this->assertSame('c', $item->forLocale('en')->data['q']);
-        $this->assertSame('d', $item->forLocale('de')->data['q']);
+        // Nor the other way around
+        $item->fillForLocale($values(['value' => '/de', 'target' => '_blank', 'data' => ['q' => null, 'icon' => 'x']]), 'de', true);
+        $this->assertSame(['/de', '_blank', ['q' => null, 'icon' => 'x']], $this->valuesIn($item, 'de'));
+        $this->assertSame(['/home', '_blank', ['q' => 'c', 'new' => 'y']], $this->valuesIn($item, 'en'));
 
-        // It can be emptied
-        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => null, 'icon' => 'y']]), 'de');
-        $this->assertNull($item->forLocale('de')->data['q']);
+        // Not even if it's the same again
+        $same = $values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'new' => 'y']]);
+        $this->assertTrue($item->fillForLocale($same, 'de', true)->hasOwnContent('de'));
 
-        // It follows again, once it's the same as the shared one
-        $item->fillForLocale($values(['value' => '/home', 'target' => '_blank', 'data' => ['q' => 'c', 'icon' => 'y']]), 'de');
-        $this->assertSame([], $item->translations);
+        // Until it's no longer separate
+        $this->assertSame([], $item->fillForLocale($same, 'de')->translations);
 
-        // Names and states are always kept per locale
-        $item->fillForLocale(['name' => 'Start', 'enabled' => false], 'de');
-        $this->assertSame(['de' => ['name' => 'Start', 'enabled' => false]], $item->translations);
-        $this->assertSame(['Home', true], [$item->forLocale('en')->name, $item->forLocale('en')->enabled]);
+        // Empty and missing values aren't changes
+        $item->data = ['q' => ''];
+        $this->assertSame(['q' => ''], $item->fillForLocale(['data' => ['q' => null, 'icon' => null]], 'en')->data);
+        $item->data = ['q' => 'c', 'new' => 'y'];
+
+        // If it doesn't include the value, only some of the data differs
+        $item->translations = ['de' => ['data' => ['q' => 'b']]];
+        $this->assertSame(['q' => 'b', 'new' => 'y'], $item->forLocale('de')->data);
+        $item->fillForLocale($values(['value' => '/home', 'data' => ['q' => 'b', 'new' => 'y']]), 'de', true);
+        $this->assertSame(['de' => ['data' => ['q' => 'b', 'new' => 'y'], 'value' => '/home']], $item->translations);
+        $item->translations = [];
+
+        // Names are always kept per locale, targets and states are always shared
+        $item->fillForLocale(['name' => 'Start', 'enabled' => false, 'target' => '_self'], 'de');
+        $this->assertSame(['de' => ['name' => 'Start']], $item->translations);
+        $this->assertSame(['Home', false], [$item->forLocale('en')->name, $item->forLocale('en')->enabled]);
         $this->assertSame(['Start', false], [$item->forLocale('de')->name, $item->forLocale('de')->enabled]);
+        $this->assertSame(['_self', '_self'], [$item->forLocale('en')->target, $item->forLocale('de')->target]);
+
+        // Ignored, even if they were stored before
+        $item->forceFill(['enabled' => true, 'translations' => ['de' => ['enabled' => false, 'target' => '_blank']]]);
+        $this->assertSame([true, '_self'], [$item->forLocale('de')->enabled, $item->forLocale('de')->target]);
+        $item->translations = [];
 
         // Custom fields can have the same names as attributes
         $item->fillForLocale(['data' => ['name' => 'x', 'enabled' => '1']], 'en');
@@ -285,7 +306,8 @@ class SyncMenuItemsTest extends TestCase
 
         $item->addLocale('fr', 'de');
 
-        $this->assertSame(['fr: Start', false, ['q' => 'b']], [
+        // Its state is shared, so it can't be changed
+        $this->assertSame(['fr: Start', true, ['q' => 'b']], [
             $item->forLocale('fr')->name, $item->forLocale('fr')->enabled, $item->forLocale('fr')->data,
         ]);
         $this->assertSame(['Home', true, 'Start'], [
@@ -295,6 +317,13 @@ class SyncMenuItemsTest extends TestCase
         // Not when they're restored
         $item->setLocales(['en'])->addLocale('de', 'fr');
         $this->assertSame('Start', $item->forLocale('de')->name);
+
+        // The content is only separate if it was changed
+        $item = $this->createItem('Home', ['class' => LocalizedType::class, 'data' => ['q' => 'a']])->addLocale('fr');
+        $this->assertSame(['fr' => ['name' => 'fr: Home']], $item->translations);
+
+        $item = $this->createItem('Home', ['class' => LocalizedType::class, 'value' => '/'])->addLocale('fr');
+        $this->assertSame([true, '/fr', '/'], [$item->hasOwnContent('fr'), $item->forLocale('fr')->value, $item->value]);
     }
 
     public function test_endpoints_do_not_save()
@@ -312,7 +341,7 @@ class SyncMenuItemsTest extends TestCase
             ->json();
 
         $payload = [
-            'item' => $tree[0], 'menu_id' => $this->menu->id, 'locale' => 'de', 'locales' => ['en', 'de', 'fr'], 'only_this_locale' => true,
+            'item' => $tree[0], 'menu_id' => $this->menu->id, 'locale' => 'de', 'locales' => ['en', 'de', 'fr'], 'own_content' => true,
             'name' => 'Start', 'class' => MenuItemTextType::class, 'value' => null, 'target' => '_self', 'enabled' => true, 'nestable' => true, 'data->q' => 'b',
         ];
 
@@ -320,10 +349,8 @@ class SyncMenuItemsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('id', $item->id)
             ->assertJsonPath('name', 'Home')
-            ->assertJsonPath('translations', ['de' => ['data' => ['q' => 'b'], 'name' => 'Start']])
+            ->assertJsonPath('translations', ['de' => ['name' => 'Start', 'value' => null, 'data' => ['q' => 'b']]])
             ->assertJsonPath('display.de.name', 'Start')
-            ->assertJsonPath('display.de.isCustomised', true)
-            ->assertJsonPath('display.fr.isCustomised', false)
             ->json();
 
         $this->postJson('/nova-vendor/nova-menu/items/resolve', ['item' => $preview, 'locale' => 'de'])
@@ -332,13 +359,19 @@ class SyncMenuItemsTest extends TestCase
             ->assertJsonPath('data.q', 'b')
             ->assertJsonPath('fields', []);
 
+        // With the shared content
+        $this->postJson('/nova-vendor/nova-menu/items/resolve', ['item' => $preview, 'locale' => 'de', 'shared' => true])
+            ->assertOk()
+            ->assertJsonPath('name', 'Start')
+            ->assertJsonPath('data.q', 'a');
+
         $this->postJson('/nova-vendor/nova-menu/items/prefill', ['items' => [$tree[0]['children'][0]], 'locales' => ['fr'], 'from' => 'de'])
             ->assertOk()
             ->assertJsonPath('0.locales', ['de', 'fr'])
             ->assertJsonPath('0.display.fr.name', 'Sub');
 
         // A new item
-        $this->postJson('/nova-vendor/nova-menu/items/preview', ['item' => null, 'only_this_locale' => false] + $payload)
+        $this->postJson('/nova-vendor/nova-menu/items/preview', ['item' => null, 'own_content' => false] + $payload)
             ->assertOk()
             ->assertJsonPath('id', null)
             ->assertJsonPath('name', 'Start')
@@ -468,6 +501,7 @@ class LocalizedType extends MenuItemTextType
     public static function localizeItem($item, string $locale): void
     {
         $item->name = "{$locale}: {$item->name}";
+        if ($item->value) $item->value .= $locale;
         $item->enabled = false;
     }
 }

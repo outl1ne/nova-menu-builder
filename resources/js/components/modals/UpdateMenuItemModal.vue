@@ -5,46 +5,13 @@
     align="flex justify-end"
     @close-via-escape="$emit('close-modal')"
   >
-    <ModalHeader class="flex flex-wrap justify-between">
+    <ModalHeader>
       {{ __(update ? 'novaMenuBuilder.updateModalTitle' : 'novaMenuBuilder.createModalTitle') }}
-
-      <CheckboxWithLabel
-        v-show="maxDepth !== 1"
-        class="ml-auto mr-4"
-        :checked="newItem.nestable"
-        @input="newItem.nestable = $event.target.checked"
-      >
-        <span class="ml-1">{{ __('novaMenuBuilder.nestableLabel') }}</span>
-      </CheckboxWithLabel>
-
-      <CheckboxWithLabel :checked="newItem.enabled" @input="newItem.enabled = $event.target.checked">
-        <span class="ml-1">{{ newItem.enabled ? this.toggleLabels.checked : this.toggleLabels.unchecked }}</span>
-      </CheckboxWithLabel>
     </ModalHeader>
 
     <div class="o1-pt-2 o1-pb-6">
       <form @submit.prevent="storeWithData(update ? 'updateItem' : 'confirmItemCreate')" autocomplete="off">
-        <DefaultField
-          :errors="wrappedErrors"
-          :fullWidthContent="true"
-          :field="{
-            ...defaultFieldProps,
-            validationKey: 'name',
-            name: __('novaMenuBuilder.menuItemName'),
-          }"
-        >
-          <template #field>
-            <input
-              :placeholder="__('novaMenuBuilder.menuItemName')"
-              :class="{ 'o1-border-red-400': getError('name') }"
-              class="w-full form-control form-input form-control-bordered"
-              id="name"
-              type="text"
-              v-model="newItem.name"
-            />
-          </template>
-        </DefaultField>
-
+        <!-- Shared between locales -->
         <DefaultField
           v-if="Object.keys(locales).length > 1"
           :errors="wrappedErrors"
@@ -57,37 +24,23 @@
         >
           <template #field>
             <div
-              class="o1-flex o1-flex-wrap o1-gap-x-4 o1-gap-y-2"
+              class="o1-flex o1-flex-wrap o1-gap-x-6 o1-gap-y-2"
               role="group"
               :aria-label="__('novaMenuBuilder.locales')"
             >
-              <CheckboxWithLabel
+              <toggle-switch
                 v-for="(name, locale) in locales"
                 :key="locale"
                 :name="`locale-${locale}`"
-                :checked="newItem.locales.includes(locale)"
-                @input="toggleLocale(locale)"
-              >
-                <span class="ml-1">{{ name }}</span>
-              </CheckboxWithLabel>
+                :label="name"
+                :model-value="newItem.locales.includes(locale)"
+                @update:model-value="toggleLocale(locale)"
+              />
             </div>
 
-            <HelpText v-if="deletedSubItems.length" class="help-text-error o1-mt-2">
-              {{ __('novaMenuBuilder.subItemsDeleted', { items: deletedSubItems.join(', ') }) }}
+            <HelpText v-if="hiddenLocales.length" class="o1-mt-2" dusk="hidden-in-locales">
+              {{ __('novaMenuBuilder.hiddenInLocales', { locales: getLocaleNames(hiddenLocales) }) }}
             </HelpText>
-
-            <div v-if="isShared" class="o1-mt-3">
-              <CheckboxWithLabel
-                name="only-this-locale"
-                :checked="newItem.onlyThisLocale"
-                :disabled="isTypeChanged"
-                @input="newItem.onlyThisLocale = $event.target.checked"
-              >
-                <span class="ml-1">{{ __('novaMenuBuilder.onlyThisLocale', { locale: locales[activeLocale] }) }}</span>
-              </CheckboxWithLabel>
-
-              <HelpText class="help-text o1-mt-1">{{ __('novaMenuBuilder.onlyThisLocaleHelp') }}</HelpText>
-            </div>
           </template>
         </DefaultField>
 
@@ -103,7 +56,6 @@
           <template #field>
             <select
               :value="linkType.class"
-              :disabled="newItem.onlyThisLocale"
               @change="e => $emit('onLinkTypeUpdate', e.target.value)"
               class="w-full form-control form-input form-control-bordered"
             >
@@ -112,109 +64,161 @@
                 {{ __(menuType.name) }}
               </option>
             </select>
+
+            <HelpText v-if="isShared && isTypeChanged" class="o1-mt-2" dusk="type-changed-help">
+              {{ __('novaMenuBuilder.typeChangedHelp') }}
+            </HelpText>
           </template>
         </DefaultField>
 
-        <DefaultField
-          v-if="linkType.type === 'static-url'"
-          :errors="wrappedErrors"
-          :fullWidthContent="true"
-          :field="{
-            ...defaultFieldProps,
-            validationKey: 'value',
-            name: __('novaMenuBuilder.menuItemUrlFieldName'),
-          }"
-        >
-          <template #field>
-            <input
-              :placeholder="__('novaMenuBuilder.menuItemUrlFieldName')"
-              :class="{ 'o1-border-red-400': getError('value') }"
-              class="w-full form-control form-input form-control-bordered"
-              id="url"
-              type="text"
-              v-model="newItem.value"
+        <div class="px-6 md:px-8 @md/modal:px-8 o1-flex o1-flex-wrap o1-gap-x-6 o1-gap-y-2 o1-pt-1 o1-pb-6">
+          <toggle-switch v-model="newItem.enabled" name="enabled" :label="__('novaMenuBuilder.menuItemActive')" />
+
+          <toggle-switch
+            v-if="maxDepth !== 1"
+            v-model="newItem.nestable"
+            name="nestable"
+            :label="__('novaMenuBuilder.nestableLabel')"
+          />
+
+          <toggle-switch
+            v-if="linkType.type && linkType.type !== 'text'"
+            name="target"
+            :label="__('novaMenuBuilder.openInNewTab')"
+            :model-value="newItem.target === '_blank'"
+            @update:model-value="newItem.target = $event ? '_blank' : '_self'"
+          />
+        </div>
+
+        <!-- Always kept per locale -->
+        <section :aria-label="nameTitle">
+          <div :class="sectionHeaderClass">
+            <Heading :level="3">{{ nameTitle }}</Heading>
+          </div>
+
+          <div class="o1-py-5">
+            <DefaultField
+              :errors="wrappedErrors"
+              :fullWidthContent="true"
+              :field="{
+                ...defaultFieldProps,
+                withLabel: false,
+                validationKey: 'name',
+              }"
+            >
+              <template #field>
+                <input
+                  :placeholder="__('novaMenuBuilder.menuItemName')"
+                  :aria-label="nameTitle"
+                  :class="{ 'o1-border-red-400': getError('name') }"
+                  class="w-full form-control form-input form-control-bordered"
+                  id="name"
+                  type="text"
+                  v-model="newItem.name"
+                />
+              </template>
+            </DefaultField>
+          </div>
+        </section>
+
+        <!-- Shared between locales, unless they have their own -->
+        <section v-if="hasContent" :aria-label="contentTitle">
+          <div :class="sectionHeaderClass">
+            <Heading :level="3">{{ contentTitle }}</Heading>
+
+            <toggle-switch
+              v-if="isShared"
+              name="own-content"
+              :label="__('novaMenuBuilder.ownContent', { locale: locales[activeLocale] })"
+              :disabled="isTypeChanged || isMenuItemUpdating"
+              :model-value="newItem.ownContent"
+              @update:model-value="$emit('setOwnContent', $event)"
+            />
+
+            <HelpText v-if="contentHelp" class="o1-w-full" dusk="content-help">{{ contentHelp }}</HelpText>
+          </div>
+
+          <DefaultField
+            v-if="linkType.type === 'static-url'"
+            :errors="wrappedErrors"
+            :fullWidthContent="true"
+            :field="{
+              ...defaultFieldProps,
+              validationKey: 'value',
+              name: __('novaMenuBuilder.menuItemUrlFieldName'),
+            }"
+          >
+            <template #field>
+              <input
+                :placeholder="__('novaMenuBuilder.menuItemUrlFieldName')"
+                :class="{ 'o1-border-red-400': getError('value') }"
+                class="w-full form-control form-input form-control-bordered"
+                id="url"
+                type="text"
+                v-model="newItem.value"
+              />
+            </template>
+          </DefaultField>
+
+          <DefaultField
+            v-if="linkType.type === 'select'"
+            class="option-select-field o1-menu-builder-multiselect-wrapper"
+            :errors="wrappedErrors"
+            :fullWidthContent="true"
+            :field="{
+              ...defaultFieldProps,
+              validationKey: 'value',
+              name: __('novaMenuBuilder.menuItemValue'),
+            }"
+          >
+            <template #field>
+              <multiselect
+                ref="multiselect"
+                :options="options"
+                :placeholder="__('novaMenuBuilder.chooseOption')"
+                :value="selectedOption"
+                @input="handleChange"
+                @close="handleClose"
+                @remove="handleRemove"
+                @open="handleOpen"
+                label="label"
+                track-by="id"
+                selectLabel=""
+                selectGroupLabel=""
+                selectedLabel=""
+                deselectLabel=""
+                deselectGroupLabel=""
+              >
+                <template #singleLabel>
+                  <span>{{ selectedOption ? selectedOption.label : '' }}</span>
+                </template>
+
+                <template #noOptions>
+                  <span>No options</span>
+                </template>
+
+                <template #noResult>
+                  <span>No results</span>
+                </template>
+              </multiselect>
+            </template>
+          </DefaultField>
+
+          <template v-if="fields && fields.length">
+            <component
+              v-for="(field, i) in fields"
+              :is="`form-${field.component}`"
+              :key="`${linkType.class}_${newItem.contentVersion}_${i}`"
+              :field="field"
+              :resource-id="resourceId"
+              :resource-name="resourceName"
+              :errors="wrappedErrors"
+              :show-errors="true"
+              class="menu-item-component"
+              :fullWidthContent="true"
             />
           </template>
-        </DefaultField>
-
-        <DefaultField
-          v-if="linkType.type === 'select'"
-          class="option-select-field o1-menu-builder-multiselect-wrapper"
-          :errors="wrappedErrors"
-          :fullWidthContent="true"
-          :field="{
-            ...defaultFieldProps,
-            validationKey: 'value',
-            name: __('novaMenuBuilder.menuItemValue'),
-          }"
-        >
-          <template #field>
-            <multiselect
-              ref="multiselect"
-              :options="options"
-              :placeholder="__('novaMenuBuilder.chooseOption')"
-              :value="selectedOption"
-              @input="handleChange"
-              @close="handleClose"
-              @remove="handleRemove"
-              @open="handleOpen"
-              label="label"
-              track-by="id"
-              selectLabel=""
-              selectGroupLabel=""
-              selectedLabel=""
-              deselectLabel=""
-              deselectGroupLabel=""
-            >
-              <template #singleLabel>
-                <span>{{ selectedOption ? selectedOption.label : '' }}</span>
-              </template>
-
-              <template #noOptions>
-                <span>No options</span>
-              </template>
-
-              <template #noResult>
-                <span>No results</span>
-              </template>
-            </multiselect>
-          </template>
-        </DefaultField>
-
-        <DefaultField
-          v-if="linkType.type && linkType.type !== 'text'"
-          :fullWidthContent="true"
-          :field="{
-            ...defaultFieldProps,
-            name: __('Open in'),
-          }"
-        >
-          <template #field>
-            <select
-              :value="newItem.target"
-              @change="newItem.target = $event.target.value"
-              class="w-full form-control form-input form-control-bordered"
-            >
-              <option value="_blank">{{ __('novaMenuBuilder.menuItemTargetNewWindow') }}</option>
-              <option value="_self">{{ __('novaMenuBuilder.menuItemTargetSameWindow') }}</option>
-            </select>
-          </template>
-        </DefaultField>
-
-        <template v-if="fields && fields.length">
-          <component
-            v-for="(field, i) in fields"
-            :is="`form-${field.component}`"
-            :key="`${linkType.class}_${i}`"
-            :field="field"
-            :resource-id="resourceId"
-            :resource-name="resourceName"
-            :errors="wrappedErrors"
-            :show-errors="true"
-            class="menu-item-component"
-            :fullWidthContent="true"
-          />
-        </template>
+        </section>
       </form>
     </div>
 
@@ -238,11 +242,12 @@
 </template>
 
 <script>
-import { getName, walkRemaining } from '../../tree';
+import { hasOwnContent } from '../../tree';
 import { HandlesValidationErrors } from 'laravel-nova';
 import { Errors } from 'laravel-nova';
 import { Button } from 'laravel-nova-ui';
 import Multiselect from 'vue-multiselect/src/Multiselect';
+import ToggleSwitch from '../core/ToggleSwitch';
 
 export default {
   mixins: [HandlesValidationErrors],
@@ -262,7 +267,6 @@ export default {
   ],
 
   data: () => ({
-    toggleLabels: false,
     defaultFieldProps: {
       fullWidth: true,
       stacked: true,
@@ -270,9 +274,11 @@ export default {
       visible: true,
     },
     overflowHiddenParent: null,
+    sectionHeaderClass:
+      'px-6 md:px-8 @md/modal:px-8 o1-flex o1-flex-wrap o1-items-center o1-justify-between o1-gap-x-4 o1-gap-y-2 o1-py-4 o1-border-t o1-border-b o1-border-gray-100 o1-bg-gray-50 dark:o1-border-gray-700 dark:o1-bg-gray-900',
   }),
 
-  components: { Button, Multiselect },
+  components: { Button, Multiselect, ToggleSwitch },
 
   watch: {
     'newItem.name'(newName) {
@@ -291,12 +297,6 @@ export default {
   },
 
   mounted() {
-    this.toggleLabels = {
-      checked: this.__('novaMenuBuilder.menuItemActive'),
-      unchecked: this.__('novaMenuBuilder.menuItemDisabled'),
-    };
-    this.switchColor = { checked: '#21b978', unchecked: '#dae1e7', disabled: '#eef1f4' };
-
     this.$nextTick(() => {
       if (!this.overflowHiddenParent && this.$refs.multiselect && this.$refs.multiselect.$el) {
         let parent = this.$refs.multiselect.$el.parentElement;
@@ -321,17 +321,37 @@ export default {
       return this.linkType.class !== this.newItem.class;
     },
 
-    // Sub-items that aren't in any of the remaining locales
-    deletedSubItems() {
-      const isRemoved = locale => !this.newItem.locales.includes(locale);
-      const removed = (this.newItem.originalLocales || []).filter(isRemoved);
-      const names = [];
+    // The parent isn't in these locales, so the item isn't displayed there either
+    hiddenLocales() {
+      const { locales, parentLocales } = this.newItem;
 
-      walkRemaining(this.newItem.children || [], item => {
-        if (item.locales.every(locale => removed.includes(locale))) names.push(getName(item, this.activeLocale));
-      });
+      return Object.keys(this.locales).filter(
+        locale => parentLocales && locales.includes(locale) && !parentLocales.includes(locale)
+      );
+    },
 
-      return names;
+    // Types without a value and custom fields have nothing else to fill in
+    hasContent() {
+      return ['static-url', 'select'].includes(this.linkType.type) || this.fields.length > 0;
+    },
+
+    nameTitle() {
+      return this.getTitle('novaMenuBuilder.menuItemName', this.isShared);
+    },
+
+    contentTitle() {
+      return this.getTitle('novaMenuBuilder.content', this.isShared && this.newItem.ownContent);
+    },
+
+    contentHelp() {
+      if (!this.isShared || this.isTypeChanged || this.newItem.ownContent) return null;
+
+      const others = Object.keys(this.locales).filter(
+        locale =>
+          locale !== this.activeLocale && this.newItem.locales.includes(locale) && !hasOwnContent(this.newItem, locale)
+      );
+
+      return others.length ? this.__('novaMenuBuilder.sharedContent', { locales: this.getLocaleNames(others) }) : null;
     },
 
     options() {
@@ -379,6 +399,14 @@ export default {
   },
 
   methods: {
+    getTitle(key, isOnlyThisLocale) {
+      return isOnlyThisLocale ? `${this.__(key)} (${this.locales[this.activeLocale]})` : this.__(key);
+    },
+
+    getLocaleNames(locales) {
+      return locales.map(locale => this.locales[locale]).join(', ');
+    },
+
     toggleLocale(locale) {
       const selected = this.newItem.locales;
 

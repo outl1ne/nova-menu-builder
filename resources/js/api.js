@@ -8,9 +8,9 @@ export default {
     return Nova.request().get(`/nova-vendor/nova-menu/menu/${menuId}`);
   },
 
-  // Returns the values and fields of an item in one locale
-  async resolve(item, locale) {
-    return Nova.request().post(`/nova-vendor/nova-menu/items/resolve`, { item, locale });
+  // Returns the values and fields of an item in one locale, optionally with the shared content
+  async resolve(item, locale, shared = false) {
+    return Nova.request().post(`/nova-vendor/nova-menu/items/resolve`, { item, locale, shared });
   },
 
   // Validates the item and returns what it would look like, without saving it

@@ -1,5 +1,5 @@
-// The tree contains the items of all locales. An item is only displayed in a locale
-// if its ancestors are too, so items that are hidden in a locale have no visible sub-items.
+// The tree contains the items of all locales. An item is only displayed in a locale if its ancestors
+// are in it too. Otherwise it's hidden there, but keeps the locale until its ancestors are added to it.
 
 export const walk = (items, callback) => {
   items.forEach(item => {
@@ -52,17 +52,24 @@ export const markAsSaved = items => {
 export const isChanged = item => !item.saved || stringify(item) !== item.saved.attributes;
 
 // Removed items are kept until the menu is saved, so that they're displayed and can be restored
-export const isRemoved = item => !!item.isDeleted || !item.locales.length;
+export const isRemoved = item => !!item.isDeleted;
+
+// Whether the locale has separate content, instead of the one that's shared between locales
+export const hasOwnContent = ({ translations }, locale) => {
+  const own = (translations || {})[locale] || {};
+
+  return 'value' in own || 'data' in own;
+};
 
 export const getSavedLocales = item => (item.isNew || !item.saved ? [] : item.saved.locales);
 
-// Same as walk(), but without removed items and their sub-items
-export const walkRemaining = (items, callback) => {
+// Same as walk(), but only with the items that are displayed in the locale once the menu is saved
+export const walkVisible = (items, locale, callback) => {
   items
-    .filter(item => !isRemoved(item))
+    .filter(item => !isRemoved(item) && item.locales.includes(locale))
     .forEach(item => {
       callback(item);
-      walkRemaining(item.children || [], callback);
+      walkVisible(item.children || [], locale, callback);
     });
 };
 
@@ -93,9 +100,6 @@ const getStatus = (item, locale, isParentDeleted) => {
 
   return isChanged(item) || item.movedFrom ? 'edited' : null;
 };
-
-// Returns the item's name in the given locale, or in any other that it has one in
-export const getName = ({ display, name }, locale) => (display[locale] || Object.values(display)[0] || { name }).name;
 
 // Returns the list that the item is in
 export const findSiblings = (items, id) => {
@@ -131,12 +135,13 @@ export const locate = (items, id) => {
 const getDepth = item => 1 + Math.max(0, ...(item.children || []).map(getDepth));
 
 // Returns the items as they're displayed in one locale, including those that will be removed from it
-export const project = (items, locale, isParentDeleted = false) =>
+export const project = (items, locale, isParentDeleted = false, parentLocales = null) =>
   items
     .filter(item => item.locales.includes(locale) || getSavedLocales(item).includes(locale))
     .map(item => {
       const status = getStatus(item, locale, isParentDeleted);
       const isDeleted = status === 'deleted';
+      const visibleLocales = item.locales.filter(own => !parentLocales || parentLocales.includes(own));
 
       return {
         ...item,
@@ -144,7 +149,8 @@ export const project = (items, locale, isParentDeleted = false) =>
         status,
         canBeRestored: isDeleted && !isParentDeleted,
         depth: getDepth(item),
-        children: project(item.children || [], locale, isDeleted),
+        visibleLocales,
+        children: project(item.children || [], locale, isDeleted, visibleLocales),
       };
     });
 
@@ -172,14 +178,12 @@ export const moveItem = (items, visibleItems, id, locale) => {
   return true;
 };
 
-// Reverts removing an item, or removing it and its sub-items from one locale
+// Reverts removing an item, or removing it from one locale
 export const restore = (item, locale) => {
   item.isDeleted = false;
 
-  walk([item], item => {
-    if (item.locales.includes(locale) || !getSavedLocales(item).includes(locale)) return;
+  if (item.locales.includes(locale) || !getSavedLocales(item).includes(locale)) return;
 
-    item.locales = [...item.locales, locale];
-    item.display = { ...item.display, [locale]: item.saved.display[locale] };
-  });
+  item.locales = [...item.locales, locale];
+  item.display = { ...item.display, [locale]: item.saved.display[locale] };
 };

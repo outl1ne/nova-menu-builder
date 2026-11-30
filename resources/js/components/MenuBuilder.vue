@@ -30,18 +30,6 @@
             <Icon :name="isCascadeOpen(item) ? 'chevron-down' : 'chevron-right'" type="micro" />
           </button>
 
-          <!-- Not next to the buttons, as it would look like one. Also keeps the names aligned. -->
-          <span v-if="usedLocales.length > 1" class="menu-item-icon o1-mr-1.5">
-            <span
-              v-if="isInAllLocales(item)"
-              :title="getLocaleNames(item)"
-              :aria-label="getLocaleNames(item)"
-              role="img"
-            >
-              <Icon name="globe-alt" type="micro" />
-            </span>
-          </span>
-
           <div
             class="o1-text-sm o1-font-bold o1-text-gray-700 dark:o1-text-gray-200 o1-whitespace-nowrap o1-overflow-hidden o1-text-ellipsis"
             :class="{ 'o1-opacity-50': !item.enabled }"
@@ -57,13 +45,15 @@
           </div>
 
           <span
-            v-if="item.isCustomised"
-            class="menu-item-icon o1-ml-2"
-            :title="customisedLabel"
-            :aria-label="customisedLabel"
+            v-if="getOwnContentLocales(item).length"
+            class="menu-item-badge is-own-content"
+            :class="{ 'is-active': getOwnContentLocales(item).includes(activeLocale) }"
+            :title="getOwnContentTitle(item)"
+            :aria-label="getOwnContentTitle(item)"
             role="img"
           >
             <Icon name="adjustments-horizontal" type="micro" />
+            {{ getOwnContentLocales(item).join(' ') }}
           </span>
         </div>
 
@@ -75,8 +65,8 @@
             v-for="locale in getLocales(item)"
             :key="locale"
             class="menu-item-badge is-locale"
-            :class="{ 'is-active': locale === activeLocale }"
-            :title="locales[locale]"
+            :class="{ 'is-active': locale === activeLocale, 'is-hidden': !item.visibleLocales.includes(locale) }"
+            :title="getLocaleTitle(item, locale)"
           >
             {{ locale }}
           </span>
@@ -102,6 +92,7 @@
 </template>
 
 <script>
+import { hasOwnContent } from '../tree';
 import { VueNestable, VueNestableHandle } from 'vue3-nestable';
 import { Icon } from 'laravel-nova-ui';
 
@@ -144,10 +135,6 @@ export default {
   }),
 
   computed: {
-    customisedLabel() {
-      return this.__('novaMenuBuilder.customisedInLocale', { locale: this.locales[this.activeLocale] });
-    },
-
     statusLabels() {
       return {
         new: this.__('novaMenuBuilder.pendingNew'),
@@ -173,13 +160,24 @@ export default {
     },
 
     isInAllLocales(item) {
-      return this.usedLocales.every(locale => item.locales.includes(locale));
+      return this.usedLocales.every(locale => item.visibleLocales.includes(locale));
     },
 
-    getLocaleNames(item) {
-      return this.getLocales(item)
-        .map(locale => this.locales[locale])
-        .join(', ');
+    // Not if it's only in one locale, as there's nothing to be separate from
+    getOwnContentLocales(item) {
+      return item.locales.length > 1 ? this.getLocales(item).filter(locale => hasOwnContent(item, locale)) : [];
+    },
+
+    getOwnContentTitle(item) {
+      const names = this.getOwnContentLocales(item).map(locale => this.locales[locale]);
+
+      return this.__('novaMenuBuilder.ownContent', { locale: names.join(', ') });
+    },
+
+    getLocaleTitle({ visibleLocales }, locale) {
+      const name = this.locales[locale];
+
+      return visibleLocales.includes(locale) ? name : this.__('novaMenuBuilder.hiddenInLocales', { locales: name });
     },
 
     // In the same order as everywhere else
@@ -246,16 +244,6 @@ export default {
   }
 }
 
-.menu-item-icon {
-  flex-shrink: 0;
-  width: 16px;
-  color: rgba(var(--colors-gray-400));
-
-  .dark & {
-    color: rgba(var(--colors-gray-500));
-  }
-}
-
 .menu-item-badge {
   display: flex;
   align-items: center;
@@ -263,7 +251,19 @@ export default {
   height: 18px;
   margin-left: 4px;
 
-  &.is-locale {
+  &.is-own-content {
+    flex-shrink: 0;
+    gap: 3px;
+    margin-left: 8px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
+  &.is-locale,
+  &.is-own-content {
     padding: 0 4px;
     border-radius: 4px;
     background-color: rgba(var(--colors-gray-100));
@@ -279,6 +279,11 @@ export default {
     .dark &.is-active {
       background-color: rgba(var(--colors-primary-500), 0.15);
       color: rgba(var(--colors-primary-500));
+    }
+
+    &.is-hidden {
+      opacity: 0.5;
+      text-decoration: line-through;
     }
   }
 }

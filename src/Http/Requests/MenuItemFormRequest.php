@@ -32,8 +32,8 @@ class MenuItemFormRequest extends FormRequest
         $menuItem = MenuBuilder::getMenuItemClass()::without('children')->find($this->input('item.id'));
 
         // The type is shared between locales
-        $onlyThisLocale = $this->boolean('only_this_locale') && $this->input('item.class');
-        $classes = $onlyThisLocale ? [$this->input('item.class')] : static::allowedClasses($menu, $menuItem);
+        $ownContent = $this->boolean('own_content') && $this->input('item.class');
+        $classes = $ownContent ? [$this->input('item.class')] : static::allowedClasses($menu, $menuItem);
 
         return array_merge(
             static::rulesFor($this->input('class'), $menuItem, $classes),

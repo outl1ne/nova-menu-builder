@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import {
   findAncestors,
   findItem,
-  getName,
+  hasOwnContent,
   markAsSaved,
   moveItem,
   project,
   restore,
   serialize,
+  walkVisible,
 } from '../resources/js/tree.js';
 
 const item = (id, locales, children = []) => ({
@@ -78,9 +79,30 @@ test('dragging an item back to where it was changes nothing', () => {
   assert.deepEqual(ids(items), ['a', 'h', 'b']);
 });
 
-test('names are those of the locale, if it has one', () => {
-  assert.equal(getName(item('a', all), 'de'), 'a de');
-  assert.equal(getName(item('a', all), 'fr'), 'a en');
+test('items are hidden in locales that an ancestor is not in', () => {
+  const items = [item('a', ['en'], [item('a1', all, [item('a11', all)])]), item('b', all)];
+  assert.deepEqual(ids(project(items, 'de')), ['b']);
+
+  const [a, b] = project(items, 'en');
+  const [a1] = a.children;
+  assert.deepEqual(
+    [a, a1, a1.children[0], b].map(i => i.visibleLocales),
+    [['en'], ['en'], ['en'], all]
+  );
+  assert.deepEqual(a1.locales, all);
+
+  const visible = locale => {
+    const names = [];
+    walkVisible(items, locale, i => names.push(i.id));
+    return names;
+  };
+  assert.deepEqual(visible('en'), ['a', 'a1', 'a11', 'b']);
+  assert.deepEqual(visible('de'), ['b']);
+
+  items[0].locales = all;
+  assert.deepEqual(visible('de'), ['a', 'a1', 'a11', 'b']);
+  items[0].isDeleted = true;
+  assert.deepEqual(visible('de'), ['b']);
 });
 
 test('finds ancestors', () => {
@@ -90,6 +112,16 @@ test('finds ancestors', () => {
     ['a', 'a1']
   );
   assert.deepEqual(findAncestors(items, 'b'), []);
+});
+
+test('locales can have separate content', () => {
+  const translations = { en: { name: 'A' }, de: { name: 'B', value: null, data: [] }, fr: { data: { q: 'a' } } };
+  assert.deepEqual(
+    ['en', 'de', 'fr', 'ru'].map(locale => hasOwnContent({ translations }, locale)),
+    [false, true, true, false]
+  );
+  assert.equal(hasOwnContent({ translations: [] }, 'en'), false); // Empty arrays are sent by PHP
+  assert.equal(hasOwnContent({}, 'en'), false);
 });
 
 const statuses = (items, locale) =>
@@ -178,7 +210,7 @@ test('deleted items are displayed with their sub-items, and can be restored', ()
 test('items removed from a locale are displayed there, and can be restored', () => {
   const items = markAsSaved([item('a', all, [item('a1', all), item('a2', ['de'])])]);
   const [a] = items;
-  [a, ...a.children].forEach(i => (i.locales = i.locales.filter(l => l !== 'de')));
+  a.locales = ['en'];
   delete a.display.de;
 
   assert.deepEqual(statuses(items, 'de'), [
@@ -191,9 +223,19 @@ test('items removed from a locale are displayed there, and can be restored', () 
       ],
     ],
   ]);
-  assert.deepEqual(statuses(items, 'en'), [['a', 'edited', [['a1', 'edited']]]]);
+  assert.deepEqual(statuses(items, 'en'), [['a', 'edited', [['a1', null]]]]);
   assert.equal(project(items, 'de')[0].name, 'a de');
-  assert.deepEqual(serialize(items).deleted, ['a2']); // Not in any other locale
+
+  // Sub-items are only hidden and keep the locale, even if it's their only one
+  const { items: saved, deleted } = serialize(items);
+  assert.deepEqual(deleted, []);
+  assert.deepEqual(
+    saved[0].children.map(i => [i.id, i.changes]),
+    [
+      ['a1', null],
+      ['a2', null],
+    ]
+  );
 
   restore(a, 'de');
   assert.deepEqual(statuses(items, 'de'), [

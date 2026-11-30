@@ -2,7 +2,7 @@
 
 ## Menu items can be in multiple locales
 
-Run `php artisan migrate`. It replaces the `locale` column of menu items with `locales` (JSON array) and `translations` (JSON object with the values that differ from the shared ones, per locale). Existing items stay in the locale that they're in. They aren't merged, as it can't be known which items are equivalent.
+Run `php artisan migrate`. It replaces the `locale` column of menu items with `locales` (JSON array) and `translations` (JSON object with the names and separate content of each locale). Existing items stay in the locale that they're in. They aren't merged, as it can't be known which items are equivalent.
 
 - If the `locale` column has an index, drop it first when using SQLite.
 - Replace queries like `->where('locale', 'en')` with `->whereJsonContains('locales', 'en')` and use `$item->forLocale('en')` to get the item's values in that locale. Items that were retrieved from the database have the shared values and their `locale` is `null`.
