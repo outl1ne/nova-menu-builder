@@ -1,9 +1,11 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Http\Requests;
+namespace Versioon\MenuBuilder\Http\Requests;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Illuminate\Validation\Rule;
+use Versioon\MenuBuilder\MenuBuilder;
 use Laravel\Nova\Http\Requests\NovaRequest;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -26,33 +28,74 @@ class MenuItemFormRequest extends FormRequest
      */
     public function rules()
     {
-        if (!$this->has('class')) {
-            return [
-                'name' => 'required',
-                'class' => 'required',
-            ];
-        }
+        $menu = MenuBuilder::getMenuClass()::find($this->input('menu_id'));
+        $menuItem = MenuBuilder::getMenuItemClass()::without('children')->find($this->input('item.id'));
 
-        $menuItemClass = $this->input('class');
-        $menuItemId = $this->route('menuItem');
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemId);
+        // The type is shared between locales
+        $ownContent = $this->boolean('own_content') && $this->input('item.class');
+        $classes = $ownContent ? [$this->input('item.class')] : static::allowedClasses($menu, $menuItem);
 
-        return $this->getRulesFromMenuLinkable($menuItemClass, $menuItem);
+        return array_merge(
+            static::rulesFor($this->input('class'), $menuItem, $classes),
+            [
+                'locale' => ['required', Rule::in(static::allowedLocales($menuItem))],
+                'locales' => 'required|array',
+                'locales.*' => [Rule::in(static::allowedLocales($menuItem))],
+            ]
+        );
     }
 
     public function getValues()
     {
-        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value', 'menu_id', 'locale'];
-        foreach ($this->all() as $key => $value) {
-            if (Str::startsWith($key, 'data->')) $keys[] = $key;
-        }
-        return $this->only($keys);
+        return static::valuesFrom($this->all());
     }
 
-    private function getRulesFromMenuLinkable(string $menuLinkableClass, $menuItem = null)
+    /**
+     * Picks the values that may be set on a menu item from user input.
+     */
+    public static function valuesFrom(array $input): array
     {
+        $keys = ['name', 'enabled', 'nestable', 'target', 'class', 'value'];
+        foreach ($input as $key => $value) {
+            if (Str::startsWith($key, 'data->')) $keys[] = $key;
+        }
+        return Arr::only($input, $keys);
+    }
+
+    /**
+     * Returns the types that a menu's item can have.
+     */
+    public static function allowedClasses($menu, $menuItem = null): array
+    {
+        return array_filter([...MenuBuilder::getMenuItemTypesOf($menu), $menuItem?->class]);
+    }
+
+    /**
+     * Returns the locales that an item can be in. Also includes the current ones, as they may have been removed from the config.
+     */
+    public static function allowedLocales($menuItem = null): array
+    {
+        return array_map('strval', [...array_keys(MenuBuilder::getLocales()), ...($menuItem?->locales ?? [])]);
+    }
+
+    /**
+     * Returns the validation rules for a menu item of the given type.
+     *
+     * @param string|null $menuLinkableClass
+     * @param $menuItem The existing menu item or null if it's being created.
+     * @param array $allowedClasses
+     */
+    public static function rulesFor(?string $menuLinkableClass, $menuItem, array $allowedClasses): array
+    {
+        if (!in_array($menuLinkableClass, $allowedClasses, true) || !class_exists($menuLinkableClass)) {
+            return [
+                'name' => 'required',
+                'class' => ['required', Rule::in($allowedClasses)],
+            ];
+        }
+
         $menusTableName = MenuBuilder::getMenusTableName();
-        $menuItemRules = $menuLinkableClass ? $menuLinkableClass::getRules() : [];
+        $menuItemRules = $menuLinkableClass::getRules();
 
         $fields = MenuBuilder::getFieldsFromMenuItemTypeClass($menuLinkableClass);
         $novaRequest = app()->make(NovaRequest::class);
@@ -75,7 +118,6 @@ class MenuItemFormRequest extends FormRequest
         return array_merge([
             'menu_id' => "required|exists:$menusTableName,id",
             'name' => 'required|min:1',
-            'locale' => 'required',
             'value' => 'present',
             'class' => 'required',
             'target' => 'required|in:_self,_blank'

@@ -3,36 +3,24 @@ export default {
     return Nova.request().get(`/nova-vendor/nova-menu/menus`, { params });
   },
 
-  async getItems(menuId, locale) {
-    return Nova.request().get(`/nova-vendor/nova-menu/menu/${menuId}`, { params: { locale } });
+  // Returns the items of all locales
+  async getItems(menuId) {
+    return Nova.request().get(`/nova-vendor/nova-menu/menu/${menuId}`);
   },
 
-  async copyItems(fromMenuId, fromLocale, toMenuId, toLocale) {
-    return Nova.request().post(`/nova-vendor/nova-menu/menus/copy`, { fromMenuId, fromLocale, toMenuId, toLocale });
+  // Returns the values and fields of an item in one locale, optionally with the shared content
+  async resolve(item, locale, shared = false) {
+    return Nova.request().post(`/nova-vendor/nova-menu/items/resolve`, { item, locale, shared });
   },
 
-  async saveItems(menuId, menuItems) {
-    return Nova.request().post(`/nova-vendor/nova-menu/menu/${menuId}`, { menuItems });
+  // Validates the item and returns what it would look like, without saving it
+  async preview(menuItem) {
+    return Nova.request().post(`/nova-vendor/nova-menu/items/preview`, menuItem);
   },
 
-  async create(menuItem) {
-    return Nova.request().post(`/nova-vendor/nova-menu/items`, menuItem);
-  },
-
-  async getMenuItem(menuItemId) {
-    return Nova.request().get(`/nova-vendor/nova-menu/items/${menuItemId}`);
-  },
-
-  async update(menuItemId, menuItem) {
-    return Nova.request().post(`/nova-vendor/nova-menu/items/${menuItemId}`, menuItem);
-  },
-
-  async destroy(menuItemId) {
-    return Nova.request().delete(`/nova-vendor/nova-menu/items/${menuItemId}`);
-  },
-
-  async duplicate(menuItemId) {
-    return Nova.request().post(`/nova-vendor/nova-menu/items/${menuItemId}/duplicate`);
+  // Returns what the items would look like if they were added to the locales, without saving them
+  async prefill(items, locales, from) {
+    return Nova.request().post(`/nova-vendor/nova-menu/items/prefill`, { items, locales, from });
   },
 
   async getMenuItemTypes(menuId, locale) {

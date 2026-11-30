@@ -63,8 +63,8 @@ return [
     */
 
     'menu_item_types' => [
-        \Outl1ne\MenuBuilder\MenuItemTypes\MenuItemTextType::class,
-        \Outl1ne\MenuBuilder\MenuItemTypes\MenuItemStaticURLType::class,
+        \Versioon\MenuBuilder\MenuItemTypes\MenuItemTextType::class,
+        \Versioon\MenuBuilder\MenuItemTypes\MenuItemStaticURLType::class,
     ],
 
     /*
@@ -85,7 +85,7 @@ return [
     |
     */
 
-    'controller' => Outl1ne\MenuBuilder\Http\Controllers\MenuController::class,
+    'controller' => Versioon\MenuBuilder\Http\Controllers\MenuController::class,
 
 
     /*
@@ -97,7 +97,7 @@ return [
     |
     */
 
-    'resource' => Outl1ne\MenuBuilder\Nova\Resources\MenuResource::class,
+    'resource' => Versioon\MenuBuilder\Nova\Resources\MenuResource::class,
 
 
     /*
@@ -109,7 +109,7 @@ return [
     |
     */
 
-    'menu_model' => Outl1ne\MenuBuilder\Models\Menu::class,
+    'menu_model' => Versioon\MenuBuilder\Models\Menu::class,
 
 
     /*
@@ -121,7 +121,7 @@ return [
     |
     */
 
-    'menu_item_model' => Outl1ne\MenuBuilder\Models\MenuItem::class,
+    'menu_item_model' => Versioon\MenuBuilder\Models\MenuItem::class,
 
 
     /*

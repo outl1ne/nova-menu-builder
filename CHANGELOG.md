@@ -5,6 +5,91 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [10.0.0] - 01-12-2026
+
+See [UPGRADING](UPGRADING.md) for the breaking changes.
+
+### Added
+
+- Menu items can be in multiple locales. Their content is shared between them, unless a locale has separate content.
+- Moving a menu item now moves it in all of its locales
+- Menu item rows display the locales that the item is in, unless it's in all of them, and those with separate content
+- Sub-items keep their locales when their parent is removed from one, and are hidden there until it's added again
+- Menu items that were added, changed or removed are highlighted until the menu is saved, and removed items can be restored
+- A locale can be pre-filled with the menu items of another one
+- Added `localizeItem` to menu item types, which is called when an item is added to a locale
+- Saving is now rejected if the menu has been changed by someone else in the meantime
+
+### Changed
+
+- **Breaking:** The package is now `versioon/nova-menu-builder` and its namespace is `Versioon\MenuBuilder`. The old `Outl1ne\MenuBuilder` names are deprecated aliases until 11.0, see [UPGRADING](UPGRADING.md)
+- **Breaking:** The `locale` column of menu items was replaced with `locales` and `translations`, see [UPGRADING](UPGRADING.md)
+- **Breaking:** Removed the routes that create, update, delete, duplicate, reorder and copy menu items
+- The type (slug) of a menu can no longer be changed after it's created
+- Menu items can only be copied from other menus, use the new locale options within the same menu
+- Menu items can no longer be changed on the Detail view
+- Changes made to menu items on the Update view are now staged and only saved together with the menu
+- Value select and menu item rows now follow Nova's theme colors
+- The Update view now displays the menu's fields and menu items side by side, with the save buttons always visible
+- The menu item modal now separates what's shared between locales from what can differ between them
+- Locales are now displayed as a button group, which wraps instead of scrolling
+- The default sidebar icon is now `bars-4` instead of `adjustments`
+- Menu item rows are more compact and the menu items panel has a max width on the Detail view
+
+### Fixed
+
+- Fixed dark mode styles of menu item rows never applying
+- Fixed custom field values getting lost when submitting the menu item form using the Enter key
+- Fixed server error when creating a menu item without choosing a type
+- Duplicated menu items now keep their `nestable` value
+
+## [8.0.5] - 30-11-2026
+
+### Fixed
+
+- Fixed deprecation of implicitly nullable parameters in `MenuBuilderField`
+- Fixed deprecation of `Request::get()` in symfony/http-foundation 7.4
+
+## [8.0.4] - 19-12-2025
+
+### Fixed
+
+- Fixed the menu item modal's cancel button
+- Fixed the type of a menu item not being changeable
+- Fixed the menu item modal not closing with the Escape key
+
+## [8.0.3] - 12-12-2025
+
+### Fixed
+
+- Fixed the target of a menu item not being changed
+
+## [8.0.2] - 30-09-2025
+
+### Fixed
+
+- Fixed menu items not being created due to a "type required" error
+- Fixed nested menu items not being displayed after refreshing
+- Fixed button styles and icons
+
+## [8.0.1] - 22-09-2025
+
+### Fixed
+
+- Fixed an error when the menu builder field is created
+
+## [8.0.0] - 08-09-2025
+
+### Changed
+
+- **Breaking:** Added Nova 5 support and dropped Nova 4 support
+
+## [7.1.10] - 09-06-2026
+
+### Fixed
+
+- Fixed menu items not being reorderable on the same level
+
 ## [7.1.9] - 31-12-2024
 
 ### Changed

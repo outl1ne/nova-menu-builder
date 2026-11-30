@@ -1,6 +1,6 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\MenuItemTypes;
+namespace Versioon\MenuBuilder\MenuItemTypes;
 
 class MenuItemTextType extends BaseMenuItemType
 {

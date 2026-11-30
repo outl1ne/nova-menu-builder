@@ -1,50 +1,66 @@
 <template>
-  <div id="menu-builder-header">
-    <div
-      class="locale-selection px-4 py-1.5 mr-4 bg-white dark:bg-gray-800 rounded-lg overflow-x-auto w-full"
-      v-if="Object.keys(locales).length > 1"
-    >
-      <div
+  <div id="menu-builder-header" v-if="showLocales || !readonly">
+    <div class="locale-selection" role="group" :aria-label="__('novaMenuBuilder.locale')" v-if="showLocales">
+      <button
         v-for="locale of Object.keys(locales)"
         :key="locale"
+        type="button"
+        :class="{ 'is-active': activeLocale === locale }"
+        :aria-pressed="activeLocale === locale ? 'true' : 'false'"
         @click.prevent="$emit('changeLocale', locale)"
-        class="cursor-pointer font-bold px-2 h-full flex items-center box-border whitespace-nowrap"
-        :class="{
-          'text-primary-500 border-primary-500': activeLocale === locale,
-          'text-80 border-transparent': activeLocale !== locale,
-        }"
-        style="border-bottom-width: 2px"
       >
         <span v-html="getLocaleDisplay(locale)" />
-      </div>
+      </button>
     </div>
 
-    <Button
-      class="mr-4"
-      variant="outline"
-      state="default"
-      icon="duplicate"
-      @click.prevent="showCopyModal = true"
-      v-if="showCopyButton && showDuplicate"
-    />
+    <div class="menu-builder-actions" v-if="!readonly">
+      <Dropdown v-if="showCopyButton || prefillLocales.length" placement="bottom-end">
+        <Button
+          variant="outline"
+          state="default"
+          icon="ellipsis-horizontal"
+          dusk="menu-builder-actions"
+          :aria-label="__('Actions')"
+          :title="__('Actions')"
+        />
 
-    <Button
-      :title="__('novaMenuBuilder.addMenuItem')"
-      class="mr-2 flex-no-shrink whitespace-nowrap"
-      variant="solid"
-      state="default"
-      :label="__('novaMenuBuilder.addMenuItem')"
-      @click.prevent="$emit('addMenuItem')"
-    />
+        <template #menu>
+          <DropdownMenu width="auto" class="px-1">
+            <nav class="py-1">
+              <DropdownMenuItem
+                v-for="locale in prefillLocales"
+                :key="locale"
+                as="button"
+                :dusk="`prefill-from-${locale}`"
+                @click.prevent="$emit('prefillLocale', locale)"
+              >
+                {{ __('novaMenuBuilder.prefillLocale', { locale: locales[activeLocale], from: locales[locale] }) }}
+              </DropdownMenuItem>
+
+              <DropdownMenuItem v-if="showCopyButton" as="button" @click.prevent="showCopyModal = true">
+                {{ __('novaMenuBuilder.copyMenuItemsFromTitle') }}
+              </DropdownMenuItem>
+            </nav>
+          </DropdownMenu>
+        </template>
+      </Dropdown>
+
+      <Button
+        :title="__('novaMenuBuilder.addMenuItem')"
+        class="whitespace-nowrap"
+        variant="solid"
+        state="default"
+        :label="__('novaMenuBuilder.addMenuItem')"
+        @click.prevent="$emit('addMenuItem')"
+      />
+    </div>
 
     <copy-menu-items-modal
+      v-if="!readonly && showCopyButton"
       :resourceId="resourceId"
-      :activeLocale="activeLocale"
-      :locales="locales"
       :showModal="showCopyModal"
-      :menuCount="menuCount"
       @closeModal="showCopyModal = false"
-      @refreshItems="$emit('refreshItems')"
+      @copyItems="$emit('copyItems', $event)"
     />
   </div>
 </template>
@@ -56,17 +72,19 @@ import { Button } from 'laravel-nova-ui';
 export default {
   components: { CopyMenuItemsModal, Button },
 
-  props: ['locales', 'activeLocale', 'resourceId', 'menuCount', 'showDuplicate'],
+  props: ['locales', 'activeLocale', 'prefillLocales', 'resourceId', 'menuCount', 'showDuplicate', 'readonly'],
 
   data: () => ({
     showCopyModal: false,
   }),
 
   computed: {
+    showLocales() {
+      return Object.keys(this.locales).length > 1;
+    },
+
     showCopyButton() {
-      // If only 1 locale and 1 menu, don't show the button
-      const localeCount = Object.keys(this.locales).length;
-      return localeCount > 1 || this.menuCount > 1;
+      return this.showDuplicate && this.menuCount > 1;
     },
   },
 
@@ -78,7 +96,10 @@ export default {
         return customDisplay[locale];
       }
 
-      return `${this.locales[locale]} (${locale})`;
+      const name = this.locales[locale];
+
+      // ie "English (en)", but just "EN" instead of "EN (en)"
+      return String(name).toLowerCase() === locale.toLowerCase() ? name : `${name} (${locale})`;
     },
   },
 };
@@ -86,30 +107,70 @@ export default {
 
 <style lang="scss">
 #menu-builder-header {
-  position: absolute;
-  right: 0;
-  top: -46px;
   display: flex;
-  max-width: 80%;
-  place-content: end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 12px 12px;
+
+  .menu-builder-actions {
+    display: flex;
+    gap: 8px;
+  }
 
   .locale-selection {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-right: auto;
+    padding: 3px;
+    border-radius: 6px;
+    background-color: rgba(var(--colors-gray-100));
 
-    &::-webkit-scrollbar {
-      height: 5px;
+    .dark & {
+      background-color: rgba(var(--colors-gray-900));
     }
 
-    &::-webkit-scrollbar-thumb {
-      background: #c1c1c1;
-      border-radius: 5px;
+    button {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 4px;
+      color: rgba(var(--colors-gray-500));
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+
+      &:hover {
+        color: rgba(var(--colors-gray-700));
+      }
+
+      &:focus-visible {
+        outline: 2px solid rgba(var(--colors-primary-500));
+      }
+
+      .dark & {
+        color: rgba(var(--colors-gray-400));
+
+        &:hover {
+          color: rgba(var(--colors-gray-200));
+        }
+      }
+
+      &.is-active,
+      .dark &.is-active {
+        color: rgba(var(--colors-primary-500));
+      }
+
+      &.is-active {
+        background-color: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+
+        .dark & {
+          background-color: rgba(var(--colors-gray-700));
+        }
+      }
     }
   }
-}
-
-div.relative.overflow-hidden:has(> #menu-builder-field) {
-  // fix for laravel-nova applying overflow-hidden to card elements.
-  overflow: visible;
 }
 </style>

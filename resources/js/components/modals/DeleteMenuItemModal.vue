@@ -6,6 +6,9 @@
       <p v-if="itemToDelete && itemToDelete.children.length > 0">
         {{ __('novaMenuBuilder.delConfirmModalDescChildren') }}
       </p>
+      <p v-if="itemToDelete && itemToDelete.locales.length > 1">
+        {{ __('novaMenuBuilder.delConfirmModalDescLocales', { locales: localeNames }) }}
+      </p>
       <p>
         {{ __('novaMenuBuilder.delConfirmModalDesc') }}
       </p>
@@ -31,7 +34,13 @@
 import { Button } from 'laravel-nova-ui';
 
 export default {
-  props: ['showModal', 'itemToDelete'],
+  props: ['showModal', 'itemToDelete', 'locales'],
   components: { Button },
+
+  computed: {
+    localeNames() {
+      return this.itemToDelete.locales.map(locale => this.locales[locale] || locale).join(', ');
+    },
+  },
 };
 </script>

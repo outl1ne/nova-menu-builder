@@ -1,5 +1,5 @@
 {
-  "name": "outl1ne/nova-menu-builder",
+  "name": "versioon/nova-menu-builder",
   "description": "This Laravel Nova package allows you to create and manage menus and menu items.",
   "keywords": [
     "laravel",
@@ -7,6 +7,11 @@
     "menu",
     "builder"
   ],
+  "homepage": "https://github.com/versioon/nova-menu-builder",
+  "support": {
+    "issues": "https://github.com/versioon/nova-menu-builder/issues",
+    "source": "https://github.com/versioon/nova-menu-builder"
+  },
   "repositories": [
     {
       "type": "composer",
@@ -21,16 +26,19 @@
       "role": "Developer"
     },
     {
-      "name": "Optimist Digital",
-      "email": "info@optimistdigital.com",
+      "name": "Versioon",
+      "homepage": "https://github.com/versioon",
       "role": "Maintainer"
     }
   ],
   "require": {
-    "php": ">=8.0",
+    "php": ">=8.1",
     "doctrine/dbal": ">=2.0.0",
     "laravel/nova": "^5.0",
     "outl1ne/nova-translations-loader": "^5.0.0"
+  },
+  "replace": {
+    "outl1ne/nova-menu-builder": "self.version"
   },
   "require-dev": {
     "laravel/nova-devtool": "^1.0",
@@ -39,21 +47,22 @@
   },
   "autoload": {
     "psr-4": {
-      "Outl1ne\\MenuBuilder\\": "src/"
+      "Versioon\\MenuBuilder\\": "src/"
     },
     "files": [
-      "src/helpers.php"
+      "src/helpers.php",
+      "src/aliases.php"
     ]
   },
   "autoload-dev": {
     "psr-4": {
-      "Outl1ne\\MenuBuilder\\Tests\\": "tests"
+      "Versioon\\MenuBuilder\\Tests\\": "tests"
     }
   },
   "extra": {
     "laravel": {
       "providers": [
-        "Outl1ne\\MenuBuilder\\MenuBuilderServiceProvider"
+        "Versioon\\MenuBuilder\\MenuBuilderServiceProvider"
       ]
     }
   },

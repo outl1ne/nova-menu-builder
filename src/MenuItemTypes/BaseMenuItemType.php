@@ -1,6 +1,6 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\MenuItemTypes;
+namespace Versioon\MenuBuilder\MenuItemTypes;
 
 abstract class BaseMenuItemType
 {
@@ -89,6 +89,21 @@ abstract class BaseMenuItemType
     public static function getData($data = null)
     {
         return $data;
+    }
+
+    /**
+     * Called when an item is added to a locale, ie to set its translated name.
+     *
+     * Changes of the name, value and data are only applied to the given locale, others are ignored.
+     * If the value or data is changed, the locale has separate content.
+     * The item must not be saved.
+     *
+     * @param \Versioon\MenuBuilder\Models\MenuItem $item
+     * @param string $locale
+     */
+    public static function localizeItem($item, string $locale): void
+    {
+        //
     }
 
     /**

@@ -1,9 +1,9 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Models;
+namespace Versioon\MenuBuilder\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\MenuBuilder;
 
 class Menu extends Model
 {
@@ -33,10 +33,10 @@ class Menu extends Model
             'slug' => $this->slug,
             'locale' => $locale,
             'menuItems' => $this->rootMenuItems
-                ->where('locale', $locale)
+                ->filter(fn ($menuItem) => $menuItem->isInLocale($locale))
                 ->values()
-                ->map(function ($menuItem) {
-                    return $this->formatMenuItem($menuItem);
+                ->map(function ($menuItem) use ($locale) {
+                    return $this->formatMenuItem($menuItem->forLocale($locale));
                 })
         ];
     }

@@ -18,6 +18,7 @@
     </h3>
 
     <Button
+      v-if="!readonly"
       class="mt-3"
       variant="solid"
       state="default"
@@ -31,6 +32,7 @@
 import { Button } from 'laravel-nova-ui';
 
 export default {
+  props: ['readonly'],
   components: { Button },
 };
 </script>

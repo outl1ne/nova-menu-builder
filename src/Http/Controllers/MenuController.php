@@ -1,11 +1,14 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Http\Controllers;
+namespace Versioon\MenuBuilder\Http\Controllers;
 
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Routing\Controller;
-use Outl1ne\MenuBuilder\MenuBuilder;
-use Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest;
+use Versioon\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\Models\MenuItem;
+use Versioon\MenuBuilder\Http\Requests\MenuItemFormRequest;
 
 class MenuController extends Controller
 {
@@ -26,54 +29,8 @@ class MenuController extends Controller
         });
     }
 
-    public function copyMenuItemsToMenu(Request $request)
-    {
-        $menuModel = MenuBuilder::getMenuClass();
-
-        $data = $request->validate([
-            'fromMenuId' => 'required',
-            'toMenuId' => 'required',
-            'fromLocale' => 'required',
-            'toLocale' => 'required',
-        ]);
-
-        $fromMenuId = $data['fromMenuId'];
-        $toMenuId = $data['toMenuId'];
-        $fromLocale = $data['fromLocale'];
-        $toLocale = $data['toLocale'];
-
-        $fromMenu = $menuModel::find($fromMenuId);
-        $toMenu = $menuModel::find($toMenuId);
-
-        if (!$fromMenu || !$toMenu) return response()->json(['error' => 'menu_not_found'], 404);
-
-        $maxOrder = $fromMenu->rootMenuItems()->max('order');
-        $i = 1;
-
-        $recursivelyCloneMenuItems = function ($menuItems, $parentId = null) use ($toLocale, $toMenuId, $maxOrder, &$i, &$recursivelyCloneMenuItems) {
-            foreach ($menuItems as $menuItem) {
-                $newMenuItem = $menuItem->replicate();
-                $newMenuItem->locale = $toLocale;
-                $newMenuItem->menu_id = $toMenuId;
-                $newMenuItem->parent_id = $parentId;
-                $newMenuItem->order = $maxOrder + $i++;
-                $newMenuItem->save();
-
-                if ($menuItem->children->count() > 0) {
-                    $recursivelyCloneMenuItems($menuItem->children, $newMenuItem->id);
-                }
-            }
-        };
-
-        // Clone all and add to toMenu
-        $rootMenuItems = $fromMenu->rootMenuItems()->where('locale', $fromLocale)->get();
-        $recursivelyCloneMenuItems($rootMenuItems);
-
-        return response()->json(['success' => true], 200);
-    }
-
     /**
-     * Return root menu items for one menu.
+     * Returns the menu items of one menu in all locales.
      *
      * @param Illuminate\Http\Request $request
      * @param $menuId
@@ -81,115 +38,91 @@ class MenuController extends Controller
      **/
     public function getMenuItems(Request $request, $menuId)
     {
-        $locale = $request->input('locale');
         $menu = MenuBuilder::getMenuClass()::find($menuId);
 
         if (empty($menu)) return response()->json(['menu' => 'menu_not_found'], 400);
-        if (empty($locale)) return response()->json(['menu' => 'locale_required_but_missing'], 400);
 
         $menuItems = $menu
             ->rootMenuItems()
-            ->where('locale', $locale)
             ->get()
-            ->filter(function ($item) {
-                return class_exists($item->class);
-            });
+            ->filter(fn ($item) => class_exists($item->class))
+            ->map(fn ($item) => $this->formatTree($item))
+            ->values();
 
         return response()->json($menuItems, 200);
     }
 
     /**
-     * Save menu items.
+     * Returns the values and fields of a (staged) menu item in one locale, optionally with the shared content.
      *
      * @param Illuminate\Http\Request $request
-     * @param $menuId
      * @return Illuminate\Http\Response
      **/
-    public function saveMenuItems(Request $request, $menuId)
+    public function resolveMenuItem(Request $request)
     {
-        $items = $request->input('menuItems');
+        $data = $request->validate(['item' => 'required|array', 'locale' => 'required|string']);
 
-        $i = 1;
-        foreach ($items as $item) {
-            $this->saveMenuItemWithNewOrder($i, $item);
-            $i++;
-        }
+        $item = $this->makeItem($data['item']);
+        if ($request->boolean('shared')) $item->translations = array_map(fn ($own) => Arr::except($own, MenuItem::CONTENT), $item->translations ?? []);
+        $item = $item->forLocale($data['locale']);
 
-        return response()->json(['success' => true], 200);
+        return response()->json([
+            ...Arr::only($item->getAttributes(), ['name', 'class', 'value', 'target']),
+            'data' => $item->data,
+            'enabled' => (bool) $item->getAttributes()['enabled'],
+            'fields' => $item->fields,
+        ], 200);
     }
 
     /**
-     * Creates new MenuItem.
+     * Validates a new or changed MenuItem and returns what it would look like, without saving it.
      *
-     * @param Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest $request
+     * @param Versioon\MenuBuilder\Http\Requests\MenuItemFormRequest $request
      * @return Illuminate\Http\Response
-     **/
-    public function createMenuItem(MenuItemFormRequest $request)
+     */
+    public function previewMenuItem(MenuItemFormRequest $request)
     {
+        $locale = $request->input('locale');
+        $item = $this->makeItem($request->input('item') ?? ['locales' => [$locale]]);
+
+        // Converts the keys of custom fields (ie "data->panel->icon")
+        $values = $request->getValues();
         $menuItemModel = MenuBuilder::getMenuItemClass();
+        $input = new $menuItemModel(['data' => []]);
+        foreach ($values as $key => $value) $input->{$key} = $value;
 
-        $data = $request->getValues();
-        $data['order'] = $menuItemModel::max('id') + 1;
+        $item->fillForLocale(
+            Arr::only($values, ['name', 'enabled', 'nestable', 'target', 'class', 'value']) + ['data' => $input->data],
+            $locale,
+            $request->boolean('own_content')
+        );
+        $item->setLocales($request->input('locales'));
 
-        $model = new $menuItemModel;
-        foreach ($data as $key => $value) {
-            $model->{$key} = $value;
-        }
-        $model->save();
-
-        return response()->json(['success' => true], 200);
+        return response()->json($this->formatItem($item), 200);
     }
 
     /**
-     * Returns the menu item as JSON.
+     * Adds (staged) menu items to locales and returns them, without saving them.
      *
-     * @param $menuItemId
+     * @param Illuminate\Http\Request $request
      * @return Illuminate\Http\Response
-     **/
-    public function getMenuItem($menuItemId)
+     */
+    public function prefillMenuItems(Request $request)
     {
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemId);
+        $data = $request->validate([
+            'items' => 'required|array',
+            'items.*' => 'array',
+            'locales' => 'required|array',
+            'locales.*' => [Rule::in(MenuItemFormRequest::allowedLocales())],
+            'from' => 'nullable|string',
+        ]);
 
-        return isset($menuItem)
-            ? response()->json($menuItem, 200)
-            : response()->json(['error' => 'item_not_found'], 400);
-    }
+        return response()->json(array_map(function ($values) use ($data) {
+            $item = $this->makeItem($values);
+            foreach ($data['locales'] as $locale) $item->addLocale($locale, $data['from'] ?? null);
 
-    /**
-     * Updates a MenuItem.
-     *
-     * @param Outl1ne\MenuBuilder\Http\Requests\MenuItemFormRequest $request
-     * @param $menuItem
-     * @return Illuminate\Http\Response
-     **/
-    public function updateMenuItem(MenuItemFormRequest $request, $menuItemId)
-    {
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemId);
-
-        if (!isset($menuItem)) return response()->json(['error' => 'menu_item_not_found'], 400);
-        $data = $request->getValues();
-
-        $menuItem->data = [];
-        foreach ($data as $key => $value) {
-            $menuItem->{$key} = $value;
-        }
-
-        $menuItem->save();
-        return response()->json(['success' => true], 200);
-    }
-
-    /**
-     * Deletes a MenuItem.
-     *
-     * @param $menuItem
-     * @return Illuminate\Http\Response
-     **/
-    public function deleteMenuItem($menuItemId)
-    {
-        $menuItem = MenuBuilder::getMenuItemClass()::findOrFail($menuItemId);
-        $menuItem->children()->delete();
-        $menuItem->delete();
-        return response()->json(['success' => true], 200);
+            return $this->formatItem($item);
+        }, $data['items']), 200);
     }
 
     /**
@@ -206,10 +139,9 @@ class MenuController extends Controller
         if ($locale === null) return response()->json(['error' => 'locale_required'], 400);
 
         $menuItemTypes = [];
-        $menuItemTypesRaw = MenuBuilder::getMenuItemTypes();
 
-        $formatAndAppendMenuItemType = function ($typeClass) use (&$menuItemTypes, $locale) {
-            if (!class_exists($typeClass)) return;
+        foreach (MenuBuilder::getMenuItemTypesOf($menu) as $typeClass) {
+            if (!class_exists($typeClass)) continue;
 
             $data = [
                 'name' => $typeClass::getName(),
@@ -226,39 +158,9 @@ class MenuController extends Controller
             }
 
             $menuItemTypes[] = $data;
-        };
-
-        foreach ($menuItemTypesRaw as $typeClass) {
-            $formatAndAppendMenuItemType($typeClass);
-        }
-
-        $menu = MenuBuilder::getMenus()[$menu->slug] ?? null;
-        if ($menu !== null) {
-            $menuTypeClasses = $menu['menu_item_types'] ?? [];
-            foreach ($menuTypeClasses as $menuTypeClass) {
-                $formatAndAppendMenuItemType($menuTypeClass);
-            }
         }
 
         return response()->json($menuItemTypes, 200);
-    }
-
-    /**
-     * Duplicates a MenuItem.
-     *
-     * @param $menuItem
-     * @return Illuminate\Http\Response
-     **/
-    public function duplicateMenuItem($menuItemId)
-    {
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemId);
-
-        if (empty($menuItem)) return response()->json(['error' => 'menu_item_not_found'], 400);
-
-        $this->shiftMenuItemsWithHigherOrder($menuItem);
-        $this->recursivelyDuplicate($menuItem, $menuItem->parent_id, $menuItem->order + 1);
-
-        return response()->json(['success' => true], 200);
     }
 
 
@@ -267,60 +169,52 @@ class MenuController extends Controller
     // ------------------------------
 
     /**
-     * Increase order number of every menu item that has higher order number than ours by one
-     *
-     * @param $menuItem
+     * Makes a menu item from its staged attributes, see formatItem().
      */
-    private function shiftMenuItemsWithHigherOrder($menuItem)
+    protected function makeItem(array $values)
     {
-        $menuItems = MenuBuilder::getMenuItemClass()
-            ::where('order', '>', $menuItem->order)
-            ->where('menu_id', $menuItem->menu_id)
-            ->where('parent_id', $menuItem->parent_id)
-            ->get();
+        $menuItemModel = MenuBuilder::getMenuItemClass();
 
-        // Do individual updates to trigger observer(s)
-        foreach ($menuItems as $menuItem) {
-            $menuItem->order = $menuItem->order + 1;
-            $menuItem->save();
+        $item = isset($values['id']) ? $menuItemModel::without('children')->find($values['id']) : null;
+        $item ??= (new $menuItemModel)->forceFill(['enabled' => true, 'nestable' => true]); // Database defaults
+
+        return $item
+            ->forceFill(Arr::only($values, MenuItem::STAGED))
+            ->setRelation('children', $item->newCollection());
+    }
+
+    protected function formatTree($item): array
+    {
+        return $this->formatItem($item) + [
+            'children' => $item->children->map(fn ($child) => $this->formatTree($child))->all(),
+        ];
+    }
+
+    /**
+     * Returns the attributes that can be staged and how the item is displayed in each of its locales.
+     */
+    protected function formatItem($item): array
+    {
+        $display = [];
+        foreach ($item->locales ?? [] as $locale) {
+            $localized = $item->withValuesOf($locale);
+
+            $display[$locale] = [
+                'name' => $localized->name,
+                'displayValue' => $localized->displayValue,
+                'enabled' => (bool) $localized->enabled,
+            ];
         }
-    }
 
-    private function recursivelyOrderChildren($menuItem)
-    {
-        if (count($menuItem['children']) > 0) {
-            foreach ($menuItem['children'] as $i => $child) {
-                $this->saveMenuItemWithNewOrder($i + 1, $child, $menuItem['id']);
-            }
-        }
-    }
-
-    private function saveMenuItemWithNewOrder($orderNr, $menuItemData, $parentId = null)
-    {
-        $menuItem = MenuBuilder::getMenuItemClass()::find($menuItemData['id']);
-        $menuItem->order = $orderNr;
-        $menuItem->parent_id = $parentId;
-        $menuItem->save();
-        $this->recursivelyOrderChildren($menuItemData);
-    }
-
-    protected function recursivelyDuplicate($menuItem, $parentId = null, $order = null)
-    {
-        // Prevent appended or relational attributes from being duplicated
-        $data = $menuItem->getAttributes();
-        unset($data['id']);
-        if ($parentId !== null) $data['parent_id'] = $parentId;
-        if ($order !== null) $data['order'] = $order;
-        $data['data'] = json_decode($data['data'], true);
-        $data['locale'] = $menuItem->locale;
-
-        // Save the long way instead of ::create() to trigger observer(s)
-        $menuItemClass = MenuBuilder::getMenuItemClass();
-        $newMenuItem = new $menuItemClass;
-        $newMenuItem->fill($data);
-        $newMenuItem->save();
-
-        $children = $menuItem->children;
-        foreach ($children as $child) $this->recursivelyDuplicate($child, $newMenuItem->id);
+        return [
+            'id' => $item->id,
+            ...Arr::only($item->getAttributes(), ['name', 'class', 'value', 'target']),
+            'enabled' => (bool) $item->getAttributes()['enabled'],
+            'nestable' => (bool) $item->nestable,
+            'data' => $item->data ?? [],
+            'locales' => $item->locales ?? [],
+            'translations' => $item->translations ?? [],
+            'display' => $display,
+        ];
     }
 }

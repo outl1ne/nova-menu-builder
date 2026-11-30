@@ -1,8 +1,8 @@
 <?php
 
-namespace Outl1ne\MenuBuilder\Http\Middleware;
+namespace Versioon\MenuBuilder\Http\Middleware;
 
-use Outl1ne\MenuBuilder\MenuBuilder;
+use Versioon\MenuBuilder\MenuBuilder;
 
 class Authorize
 {
