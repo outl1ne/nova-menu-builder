@@ -1,0 +1,25 @@
+resources/js/components/MenuBuilderField.vue
+  s_6c0b24f0283f1a::t_808f0ffaaf3dc3 341-345,347-355
+src/Models/MenuItem.php
+  s_6c0b24f0283f1a::t_fe05935c3a7555 133,137-139,143
+tests/SyncMenuItemsTest.php
+  s_6c0b24f0283f1a::t_2309fd75a69759 264,266,270-275
+dist/js/entry.js
+  s_6c0b24f0283f1a::t_fbb690df03ecca 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "23514e752c54f5c7d3715e6a703272c6f7cc256a",
+  "prompts": {},
+  "sessions": {
+    "s_6c0b24f0283f1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "842f4509-d038-48d9-9cd5-56dd08c92801",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tarvo Reinpalu <tarvo@versioon.ee>"
+    }
+  }
+}
