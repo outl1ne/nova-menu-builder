@@ -130,17 +130,17 @@ class MenuItem extends Model
 
         $translations = $this->translations ?? [];
         $own = $translations[$locale] ?? [];
+        // The only locale sets the shared values, unless it has separate ones. Then the shared values are those of removed locales.
         $isOnlyLocale = count($this->locales ?? []) < 2;
 
         if (array_key_exists('name', $values)) {
-            unset($own['name']);
-
-            if ($isOnlyLocale) $this->name = $values['name'];
-            elseif (!$this->isSameValue($this->attributes['name'] ?? null, $values['name'])) $own['name'] = $values['name'];
+            if ($isOnlyLocale && !array_key_exists('name', $own)) $this->name = $values['name'];
+            elseif ($this->isSameValue($this->attributes['name'] ?? null, $values['name'])) unset($own['name']);
+            else $own['name'] = $values['name'];
         }
 
         if ($content = Arr::only($values, self::CONTENT)) {
-            $ownContent = $ownContent && !$isOnlyLocale;
+            $ownContent = $ownContent && (!$isOnlyLocale || $this->hasOwnContent($locale));
             $current = $ownContent ? $own : ['value' => $this->attributes['value'] ?? null, 'data' => $this->data];
 
             if (array_key_exists('data', $content)) {

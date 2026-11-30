@@ -261,12 +261,18 @@ class SyncMenuItemsTest extends TestCase
         $this->assertSame(['name' => 'x', 'enabled' => '1'], $item->forLocale('fr')->data);
     }
 
-    public function test_items_of_one_locale_have_no_translations()
+    public function test_the_only_locale_sets_the_shared_values_unless_it_has_separate_ones()
     {
-        $item = $this->createItem('Home', ['locales' => ['de'], 'translations' => ['de' => ['name' => 'Start']]]);
+        $item = $this->createItem('Home', ['locales' => ['de']]);
         $item->fillForLocale(['name' => 'Anfang', 'enabled' => false, 'data' => ['a' => 1]], 'de', true);
 
         $this->assertSame(['Anfang', false, ['a' => 1], []], [$item->name, $item->enabled, $item->data, $item->translations]);
+
+        // English was removed and keeps the shared values
+        $item = $this->createItem('Home', ['locales' => ['de'], 'value' => '/en', 'translations' => ['de' => ['name' => 'Start', 'value' => '/de']]]);
+        $item->fillForLocale(['name' => 'Anfang', 'value' => '/de'], 'de', true);
+
+        $this->assertSame(['Home', '/en', ['de' => ['name' => 'Anfang', 'value' => '/de']]], [$item->name, $item->value, $item->translations]);
     }
 
     public function test_changing_the_type_resets_the_values_of_all_locales()

@@ -338,9 +338,21 @@ export default {
       this.showDeleteModal = false;
     },
 
-    restoreItem({ id }) {
-      restore(findItem(this.items, id), this.selectedLocale);
+    async restoreItem({ id }) {
+      const item = findItem(this.items, id);
+      const locale = this.selectedLocale;
+
+      restore(item, locale);
       this.markAsChanged();
+
+      // The saved display is outdated if the shared content was changed in the meantime. As the item is already
+      // in the locale, prefilling it only returns how it's displayed.
+      try {
+        const { data } = await api.prefill([toRequest(item)], [locale]);
+        if (item.locales.includes(locale)) item.display = { ...item.display, [locale]: data[0].display[locale] };
+      } catch (e) {
+        this.handleErrors(e);
+      }
     },
 
     resetNewItem() {
